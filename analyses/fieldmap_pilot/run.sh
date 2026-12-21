@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Run one staged pilot, without exposing the archive or other participants.
+set -euo pipefail
+umask 077
+cd "${1:?path to private pilot workspace}"
+base=$PWD
+label=${2:?participant label without sub-}
+[[ "$label" =~ ^[a-zA-Z0-9]+$ ]]
+image=${FMRIPREP_IMAGE:?set FMRIPREP_IMAGE}
+license=${FS_LICENSE:?set FS_LICENSE}
+tf=${TEMPLATEFLOW_HOME:?set TEMPLATEFLOW_HOME}
+[[ -s "$image" && -s "$license" && -d "$tf" ]]
+input="$base/pilot/input"
+participants=("$input"/sub-*)
+[[ ${#participants[@]} == 1 && "${participants[0]}" == "$input/sub-$label" ]]
+mkdir -p logs tmp
+[[ ! -e logs/pilot.log && ! -e derivatives && ! -e work ]]
+exec >logs/pilot.log 2>&1
+trap 'echo "$?" > logs/pilot.exit' EXIT
+date -u
+bids-validator "$input" --format json --max-rows -1 > logs/validator.json
+jq -e '[.issues.issues[] | select(.severity=="error")] | length == 0' logs/validator.json
+mkdir derivatives work
+export APPTAINER_TMPDIR="$base/tmp"
+apptainer run --cleanenv --containall \
+  --bind "$input:/data:ro" --bind "$base/derivatives:/out" --bind "$base/work:/work" \
+  --bind "$tf:/templateflow" --bind "$license:/opt/fs_license.txt:ro" \
+  --env TEMPLATEFLOW_HOME=/templateflow --env OMP_NUM_THREADS=8 \
+  --env OPENBLAS_NUM_THREADS=1 --env MKL_NUM_THREADS=1 \
+  --pwd /work "$image" /data /out participant \
+  --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
+  --output-spaces func T1w --nprocs 16 --omp-nthreads 8 --mem 40000 \
+  --random-seed 20261221 --stop-on-first-crash -w /work
+date -u

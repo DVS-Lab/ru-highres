@@ -1,0 +1,12 @@
+# Inputs, logs, QC and outputs stay outside the source tree.
+*/
+*.json
+*.tsv
+*.txt
+*.svg
+*.png
+*.jpg
+*.html
+!review.html
+*.sif
+*.h5
