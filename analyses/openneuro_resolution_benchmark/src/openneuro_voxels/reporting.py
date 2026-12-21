@@ -27,7 +27,14 @@ def build_scan_summary(database: Path) -> dict[str, Any]:
     connection = sqlite3.connect(database)
     connection.row_factory = sqlite3.Row
     try:
-        datasets_examined = _scalar(connection, "SELECT COUNT(*) FROM datasets")
+        datasets_examined = _scalar(
+            connection,
+            "SELECT COUNT(*) FROM (SELECT accession FROM datasets UNION "
+            "SELECT accession FROM discovery_errors)",
+        )
+        discovery_errors = dict(connection.execute(
+            "SELECT accession, message FROM discovery_errors ORDER BY accession"
+        ))
         datasets_with_bold = _scalar(
             connection, "SELECT COUNT(*) FROM datasets WHERE has_bold = 1"
         )
@@ -62,10 +69,15 @@ def build_scan_summary(database: Path) -> dict[str, Any]:
                 COALESCE(acquisition_type, 'unknown') AS acquisition_type,
                 COUNT(*) AS n_files
             FROM s3_objects
+            WHERE scan_status='success'
             GROUP BY COALESCE(acquisition_type, 'unknown')
             ORDER BY n_files DESC
             """
         ).fetchall()
+        evidence = dict(connection.execute(
+            """SELECT COALESCE(acquisition_type_confidence, 'not_requested'), COUNT(*)
+               FROM s3_objects WHERE scan_status='success' GROUP BY 1"""
+        ))
         metadata_rows = connection.execute(
             """
             SELECT
@@ -128,6 +140,9 @@ def build_scan_summary(database: Path) -> dict[str, Any]:
             for row in run_rows
         ],
         "number_openneuro_dataset_prefixes_examined": datasets_examined,
+        "discovery_errors": discovery_errors,
+        "number_pending": bold_files - parsed - failed,
+        "acquisition_evidence_counts": evidence,
         "number_containing_bold_data": datasets_with_bold,
         "number_bold_files_discovered": bold_files,
         "number_successfully_parsed": parsed,

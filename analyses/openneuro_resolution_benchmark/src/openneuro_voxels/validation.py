@@ -8,9 +8,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
-import nibabel as nib
 import pandas as pd
 from botocore.client import BaseClient
+from nibabel.loadsave import load
 
 from openneuro_voxels.nifti_header import parse_header_from_object_bytes
 from openneuro_voxels.s3 import get_range
@@ -60,7 +60,7 @@ def validate_sample(
             local_path = Path(tmpdir) / f"validation{suffix}"
             response = client.get_object(Bucket=bucket, Key=key)
             local_path.write_bytes(response["Body"].read())
-            full = nib.load(str(local_path))
+            full = load(str(local_path))
             full_header = cast(Any, full.header)
             full_zooms = tuple(float(value) for value in full_header.get_zooms()[:3])
             partial_zooms = partial_header.native_zooms

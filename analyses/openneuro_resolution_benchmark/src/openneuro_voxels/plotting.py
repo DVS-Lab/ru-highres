@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
+from numpy.typing import NDArray
 
 AXES = {
     "lr": ("voxel_size_lr_mm", "Left-right voxel size (mm)"),
@@ -61,7 +62,7 @@ def write_plots(
 
 
 def _histogram(
-    values: np.ndarray,
+    values: NDArray[np.float64],
     *,
     xlabel: str,
     title: str,
@@ -139,7 +140,7 @@ def _save_figure(fig: Figure, output_stem: Path) -> list[Path]:
     return outputs
 
 
-def _summary_stats(values: np.ndarray) -> dict[str, float]:
+def _summary_stats(values: NDArray[np.float64]) -> dict[str, float]:
     if values.size == 0:
         return {"median": float("nan"), "iqr": float("nan")}
     q1, median, q3 = np.percentile(values, [25, 50, 75])

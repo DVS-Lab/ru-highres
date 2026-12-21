@@ -2,34 +2,36 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import random
+import sqlite3
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
-from typing import Any
 
 from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
 from openneuro_voxels import __version__
 from openneuro_voxels.config import ScanConfig
-from openneuro_voxels.database import VoxelScanDatabase
+from openneuro_voxels.database import VoxelScanDatabase, utc_now
 from openneuro_voxels.nifti_header import (
     HeaderParseError,
     InsufficientHeaderBytes,
+    NiftiHeaderRecord,
     parse_header_from_object_bytes,
 )
 from openneuro_voxels.s3 import (
-    S3Object,
     anonymous_openneuro_client,
     get_range,
     list_bold_objects,
     list_dataset_prefixes,
 )
-from openneuro_voxels.sidecars import classify_acquisition_metadata, load_acquisition_metadata
+from openneuro_voxels.sidecars import AcquisitionMetadata, SidecarIndex
 
 DEFAULT_RANGE_STEPS = (8 * 1024, 32 * 1024, 128 * 1024, 512 * 1024, 2 * 1024 * 1024)
 
@@ -43,6 +45,8 @@ class ScanObjectResult:
     retry_count: int
     error_class: str | None = None
     error_message: str | None = None
+    header: NiftiHeaderRecord | None = None
+    metadata: AcquisitionMetadata | None = None
 
 
 class RateLimiter:
@@ -81,17 +85,26 @@ def discover(
         if max_datasets is not None:
             accessions = accessions[:max_datasets]
 
-        total_objects = 0
+        total_objects = failures = 0
         for accession in accessions:
-            count = 0
-            with db.transaction():
-                db.add_dataset(accession)
-                for obj in list_bold_objects(client, accession, bucket=bucket):
-                    db.upsert_object(obj)
-                    count += 1
-                    total_objects += 1
-                db.mark_dataset_discovery_complete(accession, count)
-        return {"datasets_examined": len(accessions), "bold_objects": total_objects}
+            sidecars: dict[str, str] = {}
+            objects = list_bold_objects(client, accession, bucket=bucket, sidecars=sidecars)
+            try:
+                with db.transaction():
+                    total_objects += db.replace_manifest(accession, objects, sidecars)
+            except (BotoCoreError, ClientError, OSError) as exc:
+                logging.warning("Discovery failed for %s: %s", accession, exc)
+                failures += 1
+                with db.transaction():
+                    db.connection.execute(
+                        "INSERT OR REPLACE INTO discovery_errors VALUES (?, ?, ?)",
+                        (accession, str(exc)[:2000], utc_now()),
+                    )
+        return {
+            "datasets_examined": len(accessions),
+            "discovery_failures": failures,
+            "bold_objects": total_objects,
+        }
     finally:
         db.close()
 
@@ -106,158 +119,147 @@ def scan_database(
 
     db = VoxelScanDatabase(config.database)
     db.initialize()
+    commit = get_git_commit()
     run_id = db.begin_scan_run(
         command="scan",
         software_version=__version__,
-        git_commit=get_git_commit(),
+        git_commit=commit,
         parameters={
             "workers": config.workers,
+            "requests_per_second": config.requests_per_second,
             "max_range_bytes": config.max_range_bytes,
             "retries": config.retries,
             "timeout": config.timeout,
             "fallback": config.fallback,
             "datasets": datasets,
             "force": config.force,
+            "resume": config.resume,
         },
     )
-    db.close()
-
     s3_client = client or anonymous_openneuro_client(
         region_name=config.region, timeout=config.timeout
     )
-    rows = _load_rows_to_scan(config.database, datasets=datasets, force=config.force)
     limiter = RateLimiter(config.requests_per_second)
-
-    successes = 0
-    failures = 0
-    with ThreadPoolExecutor(max_workers=config.workers) as executor:
-        futures = [
-            executor.submit(
-                scan_one_object,
-                client=s3_client,
-                bucket=config.bucket,
-                obj=_row_to_s3_object(row),
-                config=config,
-                limiter=limiter,
-            )
-            for row in rows
-        ]
-        for future in as_completed(futures):
-            result = future.result()
-            if result.ok:
-                successes += 1
-            else:
-                failures += 1
-
-    db = VoxelScanDatabase(config.database)
-    db.initialize()
+    force = config.force or not config.resume
+    successes = failures = 0
     try:
+        active = db.connection.execute(
+            """SELECT accession FROM datasets WHERE has_bold=1 AND
+               accession NOT IN (SELECT accession FROM discovery_errors) ORDER BY accession"""
+        ).fetchall()
+        with ThreadPoolExecutor(max_workers=config.workers) as executor:
+            for dataset_row in active:
+                accession = dataset_row["accession"]
+                if datasets is not None and accession not in datasets:
+                    continue
+                index = SidecarIndex(
+                    db.sidecar_manifest(accession), s3_client, config.bucket, limiter.wait
+                )
+                after = ""
+                # Bound both SQLite reads and outstanding requests. One writer commits
+                # each result so interruption cannot leave a half-written header.
+                while batch := db.objects_to_scan(
+                    dataset=accession, after=after, limit=config.workers * 4, force=force
+                ):
+                    futures = [
+                        executor.submit(
+                            scan_one_object,
+                            client=s3_client,
+                            dataset=accession,
+                            row=row,
+                            config=config,
+                            limiter=limiter,
+                            sidecars=index,
+                        )
+                        for row in batch
+                    ]
+                    for future in as_completed(futures):
+                        result = future.result()
+                        with db.transaction():
+                            if result.metadata is not None:
+                                db.record_acquisition_metadata(
+                                    key=result.key, metadata=result.metadata
+                                )
+                            if result.header is not None:
+                                db.record_header(
+                                    key=result.key,
+                                    record=result.header,
+                                    compressed_bytes_retrieved=result.compressed_bytes_retrieved,
+                                    retry_count=result.retry_count,
+                                    software_version=__version__,
+                                    git_commit=commit,
+                                )
+                            if not result.ok:
+                                db.record_error(
+                                    key=result.key,
+                                    dataset_accession=accession,
+                                    error_class=result.error_class or "UnknownError",
+                                    error_message=result.error_message or "",
+                                    compressed_bytes_retrieved=result.compressed_bytes_retrieved,
+                                    retry_count=result.retry_count,
+                                )
+                        successes += int(result.ok)
+                        failures += int(not result.ok)
+                    after = batch[-1]["key"]
         db.finish_scan_run(run_id)
     finally:
         db.close()
-    return {"requested": len(rows), "successes": successes, "failures": failures}
+    return {"requested": successes + failures, "successes": successes, "failures": failures}
 
 
 def scan_one_object(
     *,
     client: BaseClient,
-    bucket: str,
-    obj: S3Object,
+    dataset: str,
+    row: sqlite3.Row,
     config: ScanConfig,
-    limiter: RateLimiter | None = None,
+    limiter: RateLimiter,
+    sidecars: SidecarIndex,
 ) -> ScanObjectResult:
-    """Retrieve and parse a single NIfTI header, recording the result."""
+    """Read one header, or just refresh metadata for a known-good header."""
+    key = row["key"]
+    cached = row["scan_status"] == "success" and row["image_shape"]
+    if config.resume and not config.force and cached:
+        metadata = sidecars.load(key, tuple(json.loads(row["image_shape"])))
+        return ScanObjectResult(key, dataset, True, 0, 0, metadata=metadata)
 
-    db = VoxelScanDatabase(config.database)
-    db.initialize()
-    range_steps = tuple(step for step in DEFAULT_RANGE_STEPS if step <= config.max_range_bytes)
-    if not range_steps or range_steps[-1] != config.max_range_bytes:
-        range_steps = (*range_steps, config.max_range_bytes)
-
-    compressed_bytes = 0
-    retry_count = 0
-    try:
-        if db.should_skip_success(obj.key, obj.etag, force=config.force):
-            return ScanObjectResult(obj.key, obj.dataset, True, 0, 0)
-
-        last_error: Exception | None = None
-        for range_bytes in range_steps:
-            for attempt in range(config.retries + 1):
-                retry_count += int(attempt > 0)
-                try:
-                    if limiter is not None:
-                        limiter.wait()
-                    payload = get_range(client, bucket=bucket, key=obj.key, range_bytes=range_bytes)
-                    compressed_bytes = max(compressed_bytes, len(payload))
-                    record = parse_header_from_object_bytes(
-                        payload, is_gzipped=obj.key.endswith(".nii.gz")
-                    )
-                    try:
-                        metadata = load_acquisition_metadata(
-                            client,
-                            bucket=bucket,
-                            key=obj.key,
-                            entities=obj.entities,
-                        )
-                    except (BotoCoreError, ClientError, OSError):
-                        metadata = classify_acquisition_metadata(
-                            {},
-                            metadata_status="error",
-                            source_keys=(),
-                        )
-                except InsufficientHeaderBytes as exc:
-                    last_error = exc
+    compressed = key.endswith(".nii.gz")
+    limit = config.max_range_bytes if compressed else min(540, config.max_range_bytes)
+    steps = [step for step in DEFAULT_RANGE_STEPS if step < limit] + [limit]
+    received = retries = 0
+    for size in steps:
+        for attempt in range(config.retries + 1):
+            try:
+                limiter.wait()
+                payload = get_range(
+                    client, bucket=config.bucket, key=key, range_bytes=size, etag=row["etag"]
+                )
+                received += len(payload)
+                record = parse_header_from_object_bytes(payload, is_gzipped=compressed)
+            except InsufficientHeaderBytes as exc:
+                if size < limit:
                     break
-                except (BotoCoreError, ClientError, HeaderParseError) as exc:
-                    last_error = exc
-                    if attempt >= config.retries:
-                        break
-                    _sleep_for_retry(attempt)
-                    continue
-                else:
-                    with db.transaction():
-                        db.record_acquisition_metadata(key=obj.key, metadata=metadata)
-                        db.record_header(
-                            key=obj.key,
-                            record=record,
-                            compressed_bytes_retrieved=compressed_bytes,
-                            retry_count=retry_count,
-                            software_version=__version__,
-                            git_commit=get_git_commit(),
-                        )
+                return ScanObjectResult(
+                    key, dataset, False, received, retries, type(exc).__name__, str(exc)
+                )
+            except (BotoCoreError, ClientError, OSError, HeaderParseError) as exc:
+                permanent = isinstance(exc, HeaderParseError) or (
+                    isinstance(exc, ClientError)
+                    and exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+                    in (400, 403, 404, 412, 416)
+                )
+                if permanent or attempt == config.retries:
                     return ScanObjectResult(
-                        obj.key,
-                        obj.dataset,
-                        True,
-                        compressed_bytes,
-                        retry_count,
+                        key, dataset, False, received, retries, type(exc).__name__, str(exc)
                     )
-
-        message = (
-            f"Header unavailable within {config.max_range_bytes} bytes"
-            if isinstance(last_error, InsufficientHeaderBytes)
-            else str(last_error)
-        )
-        with db.transaction():
-            db.record_error(
-                key=obj.key,
-                dataset_accession=obj.dataset,
-                error_class=type(last_error).__name__ if last_error else "UnknownError",
-                error_message=message,
-                compressed_bytes_retrieved=compressed_bytes,
-                retry_count=retry_count,
+                retries += 1
+                _sleep_for_retry(attempt)
+                continue
+            return ScanObjectResult(
+                key, dataset, True, received, retries, header=record,
+                metadata=sidecars.load(key, record.image_shape),
             )
-        return ScanObjectResult(
-            obj.key,
-            obj.dataset,
-            False,
-            compressed_bytes,
-            retry_count,
-            type(last_error).__name__ if last_error else "UnknownError",
-            message,
-        )
-    finally:
-        db.close()
+    raise ValueError("Invalid range or retry configuration")
 
 
 def discover_and_scan(
@@ -267,6 +269,11 @@ def discover_and_scan(
     max_datasets: int | None = None,
 ) -> dict[str, int]:
     client = anonymous_openneuro_client(region_name=config.region, timeout=config.timeout)
+    if max_datasets is not None:
+        available = datasets or list(list_dataset_prefixes(client, bucket=config.bucket))
+        datasets = available[:max_datasets]
+        if not datasets:
+            raise ValueError("No datasets selected")
     discovery = discover(
         database_path=config.database,
         client=client,
@@ -296,44 +303,6 @@ def get_git_commit() -> str | None:
         return None
     commit = result.stdout.strip()
     return f"{commit}-dirty" if status.stdout.strip() else commit
-
-
-def _load_rows_to_scan(
-    database_path: Path, *, datasets: list[str] | None, force: bool
-) -> list[Any]:
-    db = VoxelScanDatabase(database_path)
-    db.initialize()
-    try:
-        return db.objects_to_scan(datasets=datasets, force=force)
-    finally:
-        db.close()
-
-
-def _row_to_s3_object(row: Any) -> S3Object:
-    return S3Object(
-        dataset=row["dataset_accession"],
-        key=row["key"],
-        size=int(row["size"]),
-        etag=row["etag"],
-        last_modified=row["last_modified"],
-        entities=_entities_from_row(row),
-    )
-
-
-def _entities_from_row(row: Any) -> Any:
-    from openneuro_voxels.bids_entities import BidsEntities
-
-    return BidsEntities(
-        subject=row["subject"],
-        session=row["session"],
-        task=row["task"],
-        acquisition=row["acquisition"],
-        reconstruction=row["reconstruction"],
-        direction=row["direction"],
-        run=row["run"],
-        echo=row["echo"],
-        part=row["part"],
-    )
 
 
 def _sleep_for_retry(attempt: int) -> None:

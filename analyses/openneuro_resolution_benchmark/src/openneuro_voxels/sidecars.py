@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import json
+import math
 import re
+from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import PurePosixPath
+from threading import Lock
 from typing import Any, cast
 
 from botocore.client import BaseClient
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
-from openneuro_voxels.bids_entities import BidsEntities
-
-_MULTIBAND_TEXT_RE = re.compile(r"(multi[-_ ]?band|sms|(^|[_-])mb[0-9]+|[_-]mb[_-])", re.I)
+_MULTIBAND_TEXT_RE = re.compile(
+    r"(?<![a-z0-9])(?:multi[-_ ]?band|sms|mb)(?:[-_ ]?(\d+))?(?![a-z0-9])", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -42,39 +47,88 @@ class AcquisitionMetadata:
         return payload
 
 
-def load_acquisition_metadata(
-    client: BaseClient,
-    *,
-    bucket: str,
-    key: str,
-    entities: BidsEntities,
-) -> AcquisitionMetadata:
-    """Fetch and merge available BIDS sidecar JSON metadata for one BOLD object."""
+class SidecarIndex:
+    """Resolve BIDS inheritance against listed keys, scoped to one dataset."""
 
-    merged: dict[str, Any] = {}
-    sources: list[str] = []
-    for candidate in sidecar_candidates(key, entities):
-        try:
-            response = client.get_object(Bucket=bucket, Key=candidate)
-        except ClientError as exc:
-            code = str(exc.response.get("Error", {}).get("Code", ""))
-            if code in {"NoSuchKey", "404", "NotFound"}:
-                continue
-            raise
-        payload = cast(bytes, response["Body"].read())
-        try:
-            metadata = json.loads(payload.decode("utf-8"))
-        except json.JSONDecodeError:
-            continue
-        if isinstance(metadata, dict):
-            merged.update(metadata)
-            sources.append(candidate)
+    def __init__(
+        self, manifest: dict[str, str], client: BaseClient, bucket: str, wait: Callable[[], None]
+    ) -> None:
+        self.directories: dict[PurePosixPath, list[tuple[frozenset[str], str]]] = defaultdict(list)
+        for key in sorted(manifest):
+            path = PurePosixPath(key)
+            tokens = frozenset(path.name.split("_")[:-1])
+            self.directories[path.parent].append((tokens, key))
 
-    if not sources:
-        return classify_acquisition_metadata({}, metadata_status="missing", source_keys=())
-    return classify_acquisition_metadata(
-        merged, metadata_status="found", source_keys=tuple(dict.fromkeys(sources))
-    )
+        @lru_cache(maxsize=256)
+        def read(key: str) -> dict[str, Any]:
+            wait()
+            response = client.get_object(Bucket=bucket, Key=key, IfMatch=manifest[key])
+            payload = json.loads(cast(bytes, response["Body"].read()))
+            if not isinstance(payload, dict):
+                raise ValueError("A BIDS JSON sidecar must be an object")
+            return payload
+
+        self._read = read
+        # Serialize concurrent cache misses for shared task-level JSON only.
+        self._locks = [Lock() for _ in range(64)]
+
+    def load(self, key: str, image_shape: tuple[int, ...]) -> AcquisitionMetadata:
+        path = PurePosixPath(key)
+        tokens = set(path.name.split("_")[:-1])
+        sources: list[str] = []
+        for parent in reversed(path.parents):
+            matches = [k for required, k in self.directories.get(parent, []) if required <= tokens]
+            if len(matches) > 1:
+                return classify_acquisition_metadata(
+                    {}, metadata_status="ambiguous", source_keys=tuple(sources + matches)
+                )
+            sources.extend(matches)
+
+        merged: dict[str, Any] = {}
+        try:
+            for source in sources:
+                with self._locks[hash(source) % len(self._locks)]:
+                    merged.update(self._read(source))
+        except (BotoCoreError, ClientError, OSError, ValueError):
+            # A missing override can change the classification. Never use partial metadata.
+            return classify_acquisition_metadata(
+                {}, metadata_status="error", source_keys=tuple(sources)
+            )
+        return classify_acquisition_metadata(
+            merged,
+            metadata_status="found" if sources else "missing",
+            source_keys=tuple(sources),
+            image_shape=image_shape,
+        )
+
+
+def slice_axis(metadata: dict[str, Any], shape: tuple[int, ...]) -> int | None:
+    """Find the slice dimension from its direction or a unique timing-length match."""
+    if len(shape) < 3:
+        return None
+    direction = metadata.get("SliceEncodingDirection")
+    if direction in ("i", "i-", "j", "j-", "k", "k-"):
+        return "ijk".index(direction[0])
+    times = metadata.get("SliceTiming")
+    if direction is None and isinstance(times, list) and shape[:3].count(len(times)) == 1:
+        return shape[:3].index(len(times))
+    return None
+
+
+def _timing_factor(metadata: dict[str, Any], shape: tuple[int, ...]) -> int | None:
+    """Use only complete timing vectors with a consistent simultaneous slice count."""
+    times = metadata.get("SliceTiming")
+    axis = slice_axis(metadata, shape)
+    if not isinstance(times, list) or len(times) < 2 or axis is None or shape[axis] != len(times):
+        return None
+    tr = _as_float(metadata.get("RepetitionTime"))
+    values = [_as_float(value) for value in times]
+    if any(v is None or v < 0 or (tr is not None and v >= tr) for v in values):
+        return None
+    counts = Counter(values)
+    if len(counts) < 2 or len(set(counts.values())) != 1:
+        return None
+    return next(iter(counts.values()))
 
 
 def classify_acquisition_metadata(
@@ -82,6 +136,7 @@ def classify_acquisition_metadata(
     *,
     metadata_status: str = "found",
     source_keys: tuple[str, ...] = (),
+    image_shape: tuple[int, ...] = (),
 ) -> AcquisitionMetadata:
     """Classify likely BOLD acquisition type from BIDS sidecar fields."""
 
@@ -100,18 +155,34 @@ def classify_acquisition_metadata(
         _as_str(metadata.get("ImageType")),
     ]
     text = " ".join(value for value in text_values if value)
-    explicit_mb = any(value is not None and value > 1 for value in (multiband, slice_accel))
-    text_mb = bool(_MULTIBAND_TEXT_RE.search(text))
-
+    factors = {v for v in (multiband, slice_accel) if v is not None}
+    timing = _timing_factor(metadata, image_shape)
+    text_mb = any(m.group(1) not in ("0", "1") for m in _MULTIBAND_TEXT_RE.finditer(text))
+    acquisition_type = "unknown"
     if metadata_status != "found":
-        acquisition_type = "unknown"
-        confidence = "no_bids_sidecar_metadata"
-    elif explicit_mb or text_mb:
+        confidence = f"metadata_{metadata_status}"
+    elif str(metadata.get("MRAcquisitionType", "")).upper() == "3D":
+        confidence = "three_dimensional_acquisition"
+    elif any(v < 1 or not v.is_integer() for v in factors) or (
+        ("MultibandAccelerationFactor" in metadata and multiband is None)
+        or ("SliceAccelerationFactor" in metadata and slice_accel is None)
+    ):
+        confidence = "invalid_factor"
+    elif len(factors) > 1 or (timing and factors and timing not in factors) or (
+        text_mb and (1 in factors or timing == 1)
+    ):
+        confidence = "conflicting_evidence"
+    elif factors:
+        acquisition_type = "single_band" if 1 in factors else "multiband_or_sms"
+        confidence = "explicit_factor"
+    elif timing:
+        acquisition_type = "single_band" if timing == 1 else "multiband_or_sms"
+        confidence = "slice_timing"
+    elif text_mb:
         acquisition_type = "multiband_or_sms"
-        confidence = "explicit_factor" if explicit_mb else "sequence_text"
+        confidence = "sequence_text"
     else:
-        acquisition_type = "likely_single_band_or_conventional_epi"
-        confidence = "metadata_without_multiband_evidence"
+        confidence = "insufficient_evidence"
 
     return AcquisitionMetadata(
         metadata_status=metadata_status,
@@ -133,68 +204,13 @@ def classify_acquisition_metadata(
     )
 
 
-def sidecar_candidates(key: str, entities: BidsEntities) -> tuple[str, ...]:
-    """Return plausible BIDS sidecar JSON keys from general to specific."""
-
-    path = PurePosixPath(key)
-    parts = path.parts
-    if "func" not in parts:
-        return ()
-
-    func_index = parts.index("func")
-    dataset = parts[0]
-    directories = [PurePosixPath(dataset)]
-    if entities.subject:
-        directories.append(PurePosixPath(dataset) / f"sub-{entities.subject}")
-    if entities.subject and entities.session:
-        directories.append(
-            PurePosixPath(dataset) / f"sub-{entities.subject}" / f"ses-{entities.session}"
-        )
-    directories.append(PurePosixPath(*parts[: func_index + 1]))
-
-    filenames = _candidate_filenames(path.name, entities)
-    candidates: list[str] = []
-    for directory in directories:
-        for filename in filenames:
-            candidates.append(str(directory / filename))
-    return tuple(dict.fromkeys(candidates))
-
-
-def _candidate_filenames(filename: str, entities: BidsEntities) -> tuple[str, ...]:
-    exact_stem = _strip_nifti_extension(filename)
-    entity_parts = []
-    if entities.task:
-        entity_parts.append(f"task-{entities.task}")
-    if entities.acquisition:
-        entity_parts.append(f"acq-{entities.acquisition}")
-    if entities.reconstruction:
-        entity_parts.append(f"rec-{entities.reconstruction}")
-    if entities.direction:
-        entity_parts.append(f"dir-{entities.direction}")
-
-    names = ["bold.json"]
-    if entities.task:
-        names.append(f"task-{entities.task}_bold.json")
-    if entity_parts:
-        names.append("_".join([*entity_parts, "bold.json"]))
-    names.append(f"{exact_stem}.json")
-    return tuple(dict.fromkeys(names))
-
-
-def _strip_nifti_extension(filename: str) -> str:
-    if filename.endswith(".nii.gz"):
-        return filename[:-7]
-    if filename.endswith(".nii"):
-        return filename[:-4]
-    return filename
-
-
 def _as_float(value: Any) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

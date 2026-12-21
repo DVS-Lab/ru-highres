@@ -15,7 +15,7 @@ from openneuro_voxels.nifti_header import NiftiHeaderRecord
 from openneuro_voxels.s3 import S3Object
 from openneuro_voxels.sidecars import AcquisitionMetadata
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class VoxelScanDatabase:
@@ -44,7 +44,14 @@ class VoxelScanDatabase:
                 accession TEXT PRIMARY KEY,
                 discovered_at TEXT NOT NULL,
                 has_bold INTEGER NOT NULL DEFAULT 0,
-                object_count INTEGER NOT NULL DEFAULT 0
+                object_count INTEGER NOT NULL DEFAULT 0,
+                sidecar_manifest TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS discovery_errors (
+                accession TEXT PRIMARY KEY,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS s3_objects (
@@ -123,6 +130,9 @@ class VoxelScanDatabase:
                 FOREIGN KEY(key) REFERENCES s3_objects(key) ON DELETE CASCADE
             );
 
+            CREATE INDEX IF NOT EXISTS by_dataset ON s3_objects(dataset_accession, key);
+            CREATE INDEX IF NOT EXISTS errors_by_key ON scan_errors(key);
+
             CREATE TABLE IF NOT EXISTS scan_runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 started_at TEXT NOT NULL,
@@ -134,6 +144,7 @@ class VoxelScanDatabase:
             );
             """
         )
+        self._ensure_columns("datasets", {"sidecar_manifest": "TEXT"})
         self._ensure_columns(
             "s3_objects",
             {
@@ -155,6 +166,14 @@ class VoxelScanDatabase:
                 "protocol_name": "TEXT",
             },
         )
+        previous = self.connection.execute(
+            "SELECT value FROM metadata WHERE key='schema_version'"
+        ).fetchone()
+        if previous and int(previous["value"]) < 3:
+            self.connection.execute(
+                """UPDATE s3_objects SET metadata_status='not_requested',
+                   acquisition_type=NULL, acquisition_type_confidence=NULL"""
+            )
         self.connection.execute(
             "INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?)",
             ("schema_version", str(SCHEMA_VERSION)),
@@ -192,6 +211,10 @@ class VoxelScanDatabase:
 
     def upsert_object(self, obj: S3Object) -> None:
         self.add_dataset(obj.dataset)
+        # Drop the previous version and its dependent header before changing the ETag.
+        self.connection.execute(
+            "DELETE FROM s3_objects WHERE key=? AND etag<>?", (obj.key, obj.etag)
+        )
         entity_values = obj.entities.as_dict()
         self.connection.execute(
             """
@@ -230,15 +253,49 @@ class VoxelScanDatabase:
             },
         )
 
-    def mark_dataset_discovery_complete(self, accession: str, object_count: int) -> None:
+    def replace_manifest(
+        self, accession: str, objects: Iterator[S3Object], sidecars: dict[str, str]
+    ) -> int:
+        """Replace only after a complete listing. Caller owns the transaction."""
+        self.add_dataset(accession)
+        self.connection.execute("CREATE TEMP TABLE IF NOT EXISTS seen(key TEXT PRIMARY KEY)")
+        self.connection.execute("DELETE FROM seen")
+        count = 0
+        for obj in objects:
+            self.upsert_object(obj)
+            self.connection.execute("INSERT INTO seen VALUES (?)", (obj.key,))
+            count += 1
+        self.connection.execute(
+            """DELETE FROM s3_objects WHERE dataset_accession=?
+               AND key NOT IN (SELECT key FROM seen)""",
+            (accession,),
+        )
+        manifest = json.dumps(sidecars, sort_keys=True)
+        self.connection.execute(
+            """UPDATE s3_objects SET metadata_status='not_requested',
+                   acquisition_type=NULL, acquisition_type_confidence=NULL
+               WHERE dataset_accession=? AND
+                   (SELECT sidecar_manifest FROM datasets WHERE accession=?) IS NOT ?""",
+            (accession, accession, manifest),
+        )
         self.connection.execute(
             """
             UPDATE datasets
-            SET has_bold = ?, object_count = ?
+            SET has_bold = ?, object_count = ?, sidecar_manifest = ?, discovered_at = ?
             WHERE accession = ?
             """,
-            (int(object_count > 0), object_count, accession),
+            (int(count > 0), count, manifest, utc_now(), accession),
         )
+        self.connection.execute("DELETE FROM discovery_errors WHERE accession=?", (accession,))
+        return count
+
+    def sidecar_manifest(self, accession: str) -> dict[str, str]:
+        row = self.connection.execute(
+            "SELECT sidecar_manifest FROM datasets WHERE accession=?", (accession,)
+        ).fetchone()
+        if row["sidecar_manifest"] is None:
+            raise ValueError("Run discover again to index BIDS JSON files before scanning.")
+        return dict(json.loads(row["sidecar_manifest"]))
 
     def should_skip_success(self, key: str, etag: str, *, force: bool = False) -> bool:
         if force:
@@ -255,30 +312,23 @@ class VoxelScanDatabase:
             row
             and row["scan_status"] == "success"
             and row["etag"] == etag
-            and row["metadata_status"] != "not_requested"
+            and row["metadata_status"] not in ("not_requested", "error")
         )
 
     def objects_to_scan(
-        self, *, datasets: list[str] | None = None, force: bool = False
+        self, *, dataset: str, after: str, limit: int, force: bool = False
     ) -> list[sqlite3.Row]:
-        clauses: list[str] = []
-        params: list[Any] = []
-        if datasets:
-            placeholders = ",".join("?" for _ in datasets)
-            clauses.append(f"dataset_accession IN ({placeholders})")
-            params.extend(datasets)
-        if not force:
-            clauses.append("(scan_status != 'success' OR metadata_status = 'not_requested')")
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         return list(
             self.connection.execute(
-                f"""
-                SELECT *
-                FROM s3_objects
-                {where}
-                ORDER BY dataset_accession, key
+                """
+                SELECT o.key, o.etag, o.scan_status, h.image_shape
+                FROM s3_objects o LEFT JOIN nifti_headers h ON o.key=h.key
+                WHERE o.dataset_accession=? AND o.key>? AND
+                    (? OR o.scan_status!='success'
+                       OR o.metadata_status IN ('not_requested','error'))
+                ORDER BY o.key LIMIT ?
                 """,
-                params,
+                (dataset, after, force, limit),
             )
         )
 
@@ -403,6 +453,7 @@ class VoxelScanDatabase:
         compressed_bytes_retrieved: int,
         retry_count: int,
     ) -> None:
+        self.connection.execute("DELETE FROM nifti_headers WHERE key=?", (key,))
         self.connection.execute(
             """
             INSERT INTO scan_errors(

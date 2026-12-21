@@ -21,6 +21,12 @@ class ScanConfig:
     fallback: str = "none"
     log_level: str = "INFO"
 
+    def __post_init__(self) -> None:
+        if min(self.workers, self.max_range_bytes, self.timeout) < 1 or self.retries < 0:
+            raise ValueError("Workers, byte limit and timeout must be positive; retries >= 0")
+        if self.requests_per_second is not None and self.requests_per_second <= 0:
+            raise ValueError("Request rate must be positive")
+
 
 @dataclass(frozen=True)
 class OutputConfig:

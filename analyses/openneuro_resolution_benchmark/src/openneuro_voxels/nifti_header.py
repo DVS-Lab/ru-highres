@@ -11,7 +11,8 @@ from typing import Any, Literal, cast
 
 import nibabel as nib
 import numpy as np
-from nibabel.orientations import io_orientation
+from nibabel.orientations import aff2axcodes, io_orientation
+from numpy.typing import NDArray
 
 NIFTI1_HEADER_SIZE = 348
 NIFTI2_HEADER_SIZE = 540
@@ -107,7 +108,10 @@ def parse_nifti_header_bytes(header_bytes: bytes) -> NiftiHeaderRecord:
     except Exception as exc:  # nibabel raises several domain-specific exceptions here
         raise HeaderParseError(f"Could not parse {header_type} header: {exc}") from exc
 
-    return header_to_record(header, header_type=header_type)
+    try:
+        return header_to_record(header, header_type=header_type)
+    except (ValueError, IndexError, OverflowError, np.linalg.LinAlgError) as exc:
+        raise HeaderParseError(f"Invalid {header_type} fields: {exc}") from exc
 
 
 def header_to_record(
@@ -131,12 +135,22 @@ def header_to_record(
 
     qform_code = int(header["qform_code"])
     sform_code = int(header["sform_code"])
-    affine = np.array(cast(Any, header.get_best_affine()), dtype=np.float64)
-    mapping = map_voxel_sizes_to_ras(zooms, affine)
-
-    qc_flags = list(mapping.qc_flags)
     if any(not math.isfinite(value) or value <= 0 for value in zooms):
-        qc_flags.append("invalid_native_voxel_size")
+        raise HeaderParseError(f"Invalid native voxel size: {zooms}")
+
+    # NiBabel synthesizes an affine when neither transform is defined.
+    affine: NDArray[np.float64]
+    if qform_code == 0 and sform_code == 0:
+        affine = np.empty((0, 0))
+        mapping = OrientationMapping(None, None, None, False, None, ("missing_affine",))
+    else:
+        try:
+            affine = np.array(cast(Any, header.get_best_affine()), dtype=np.float64)
+            mapping = map_voxel_sizes_to_ras(zooms, affine)
+        except (ValueError, np.linalg.LinAlgError, nib.spatialimages.HeaderDataError):
+            affine = np.empty((0, 0))
+            mapping = OrientationMapping(None, None, None, False, None, ("invalid_affine",))
+    qc_flags = list(mapping.qc_flags)
     if any(value < 0.25 or value > 20 for value in zooms if math.isfinite(value)):
         qc_flags.append("implausible_native_voxel_size")
 
@@ -173,7 +187,7 @@ def header_to_record(
 
 
 def map_voxel_sizes_to_ras(
-    native_zooms: tuple[float, float, float], affine: np.ndarray
+    native_zooms: tuple[float, float, float], affine: NDArray[np.float64]
 ) -> OrientationMapping:
     """Map native voxel dimensions to RAS anatomical axes using an affine."""
 
@@ -187,11 +201,11 @@ def map_voxel_sizes_to_ras(
 
     column_norms = np.linalg.norm(spatial, axis=0)
     if not np.allclose(column_norms, native_zooms, rtol=1e-3, atol=1e-4):
-        qc_flags.append("affine_zoom_mismatch")
+        return OrientationMapping(None, None, None, False, None, ("affine_zoom_mismatch",))
 
     try:
         orientation = io_orientation(affine)
-        axis_codes = nib.aff2axcodes(affine)
+        axis_codes = aff2axcodes(affine)
     except Exception:
         return OrientationMapping(None, None, None, False, None, ("orientation_mapping_failed",))
 

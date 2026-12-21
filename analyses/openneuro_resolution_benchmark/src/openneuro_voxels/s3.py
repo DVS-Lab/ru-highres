@@ -57,6 +57,7 @@ def list_bold_objects(
     dataset_accession: str,
     *,
     bucket: str = "openneuro.org",
+    sidecars: dict[str, str] | None = None,
 ) -> Iterator[S3Object]:
     """Yield raw BOLD NIfTI objects for one dataset accession."""
 
@@ -65,6 +66,11 @@ def list_bold_objects(
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
         for item in page.get("Contents", []):
             key = item["Key"]
+            if sidecars is not None and key.endswith(("_bold.json", "/bold.json")):
+                sidecars[key] = str(item["ETag"])
+                continue
+            if not key.endswith(("_bold.nii", "_bold.nii.gz")):
+                continue
             if not is_raw_bold_key(key):
                 continue
             yield S3Object(
@@ -83,11 +89,21 @@ def get_range(
     bucket: str,
     key: str,
     range_bytes: int,
+    etag: str | None = None,
 ) -> bytes:
     """Fetch bytes from the beginning of an S3 object without a full GET."""
 
-    response = client.get_object(Bucket=bucket, Key=key, Range=f"bytes=0-{range_bytes - 1}")
-    return cast(bytes, response["Body"].read())
+    conditions = {"IfMatch": f'"{etag}"'} if etag else {}
+    response = client.get_object(
+        Bucket=bucket, Key=key, Range=f"bytes=0-{range_bytes - 1}", **conditions
+    )
+    body = response["Body"]
+    try:
+        if response["ResponseMetadata"]["HTTPStatusCode"] != 206:
+            raise OSError("Server did not honor the requested byte range")
+        return cast(bytes, body.read(range_bytes))
+    finally:
+        body.close()
 
 
 def parse_dataset_file(path: str) -> list[str]:
