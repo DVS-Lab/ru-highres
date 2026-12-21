@@ -50,6 +50,8 @@ not be assumed identical to Shen et al. Original filenames are noted inside.
 - Behavior: [point feedback](source/aff_wsls.md), [subjective bins](source/Subj_prob_inf.md)
   and [objective bins](source/Obj_prob_inf.md). Check the time direction of
   `shift()`, the different runs used for the two tasks and the unit of inference.
+  A [separate MATLAB analysis](source/earlier_behavior.md) from the earlier
+  high-resolution behavioral archive checks the next observed choice.
 - Imaging: [RSA](source/RSA.md), [RSA_new](source/RSA_new.md),
   [archived RSA_post](source/RSA_post.md), [image merging](source/merge_images.md)
   and [statistic organization](source/zstat_organization.md). In particular,

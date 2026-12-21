@@ -129,6 +129,10 @@ dmypy.json
 .pyre/
 
 # Smith Lab ignore (till we get datalad working!)
+analyses/trialwise/**/*.tsv
+analyses/trialwise/**/*.json
+analyses/trialwise/**/*.npy
+analyses/trialwise/**/*.npz
 bids
 derivatives
 .DS_Store

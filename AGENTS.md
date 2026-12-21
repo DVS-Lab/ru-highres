@@ -3,7 +3,8 @@
 The repository includes:
 
 - `psychtoolbox/`: original MATLAB/Psychtoolbox task materials.
-- `analyses/bids_reconstruction/` and `analyses/fieldmap_pilot/`: study
+- `analyses/bids_reconstruction/`, `analyses/fieldmap_pilot/` and
+  `analyses/trialwise/`: study
   workflows. Keep paths, participant labels, logs, images, reports and
   all generated results outside the repository. Only use synthetic data in tests.
 - `analyses/openneuro_resolution_benchmark/`: Python tooling for
@@ -37,3 +38,5 @@ python -m build
 
 For study workflow changes also run `ruff check analyses/bids_reconstruction
 analyses/fieldmap_pilot` and `pytest -q analyses/fieldmap_pilot` from the root.
+For trial-level changes, use the environment in `analyses/trialwise/requirements.txt`
+and run `ruff check analyses/trialwise` and `pytest -q analyses/trialwise`.
