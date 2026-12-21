@@ -2,8 +2,8 @@
 
 This repository supports the manuscript:
 
-**Differential representations for affective and informative components of
-reward in the striatum and hippocampus**
+**[Differential representations for affective and informative components of
+reward in the striatum and hippocampus](https://doi.org/10.1101/2024.09.20.614186)**
 
 The study uses high-resolution task fMRI and representational similarity
 analysis to examine affective and informative reward representations in
@@ -20,6 +20,8 @@ compares nominal in-plane sampling, not effective resolution after processing.
 
 - `psychtoolbox/`: MATLAB/Psychtoolbox task code.
 - `docs/prereg/`: preregistration figures.
+- [Historical RSA](analyses/legacy_rsa/README.md): source notebook, provenance,
+  and distinctions between the available code and preprint.
 - [BIDS reconstruction](analyses/bids_reconstruction/README.md):
   manifest-based conversion and verification for the archived cohort.
 - [Fieldmap pilot](analyses/fieldmap_pilot/README.md): experimental
@@ -43,12 +45,9 @@ describes the primary histograms and separate task comparisons by slice
 acceleration, field strength and evidence source. The committed results are a
 small validation pilot, not a full OpenNeuro rank.
 
-## Collaboration Note
+## Study provenance
 
-The benchmark and reviewer-response figures are being developed here first.
-Once the figures and text are settled, the relevant materials can be merged
-into Karen Shen's repository:
-
-```text
-https://github.com/KarenShen21/ru-highres
-```
+This is the lab repository for the reanalysis. The preprint cites
+[Xinxu Shen's original code](https://github.com/KarenShen21/ru-highres).
+Keep the historical analysis separate from new exploratory models.
+Do not commit participant lists, images, behavioral tables or notebook outputs.
