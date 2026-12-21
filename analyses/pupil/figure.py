@@ -42,7 +42,7 @@ def plot(directory):
         ax.grid(axis="y", color="#dce5e6")
         ax.tick_params(length=0, pad=6)
         ax.set_axisbelow(True)
-    a.set_title("Reward size", loc="left", pad=14, weight="bold")
+    a.set_title(f"Reward size (n={effects.affective.count()})", loc="left", pad=14, weight="bold")
     vals = stats["affective"]["point_means"]
     means = [v["mean"] for v in vals.values()]
     a.errorbar(
@@ -56,13 +56,16 @@ def plot(directory):
         lw=1.7,
     )
     a.set(xticks=range(1, 5), xlim=(0.6, 4.4), ylabel="Pupil change (%)", xlabel="Points awarded")
-    b.set_title("Adjusted slopes", loc="left", pad=14, weight="bold")
+    paired = effects.dropna()
+    b.set_title(f"Within-person slopes (n={len(paired)})", loc="left", pad=14, weight="bold")
+    for row in paired.itertuples():
+        b.plot([0, 1], [row.affective, row.informative], color="#8298a1", lw=1.6)
     for i, (key, color) in enumerate(zip(["affective", "informative"], colors, strict=True)):
-        x = effects[key].dropna().sort_values()
-        b.scatter(i + np.linspace(-0.24, -0.035, len(x)), x, color=color, alpha=0.75, s=32)
-        v = stats[key]["models"]["primary"]
+        x = paired[key]
+        b.scatter(np.full(len(x), i), x, color=color, s=36, zorder=3)
+        v = stats["paired"][key]
         b.errorbar(
-            i + 0.12,
+            i + (0.15 if i else -0.15),
             v["mean"],
             yerr=v["ci"][1] - v["mean"],
             color=ink,
@@ -73,23 +76,20 @@ def plot(directory):
         )
     b.set(
         xticks=[0, 1],
-        xticklabels=[
-            f"Points (n={effects.affective.count()})",
-            f"Evidence shift (n={effects.informative.count()})",
-        ],
-        xlim=(-0.48, 1.48),
+        xticklabels=["Points", "Evidence shift"],
+        xlim=(-0.32, 1.32),
         ylabel="Pupil change (pp per predictor SD)",
     )
     fig.text(
         0.035,
         0.074,
-        "Left: unadjusted means.   Right: one dot per participant, diamond for group mean.   Bars: descriptive 95% t intervals.",
+        "Left: unadjusted means.   Right: one line per person, diamonds for paired sample means.   Bars: descriptive 95% t intervals.",
         size=10,
     )
     fig.text(
         0.035,
         0.025,
-        f"Both tasks: n={len(effects.dropna())}. Evidence shift is modeled, not observed bonus performance.",
+        f"All participants did both tasks. Paired eye data: {stats['points_first']} points first, {len(paired) - stats['points_first']} letters first. Evidence shift is modeled.",
         size=10,
     )
     fig.savefig(directory / "pupil-feedback.png", dpi=180)

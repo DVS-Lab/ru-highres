@@ -28,6 +28,7 @@ def collect(bids, aligned, cache):
         data = pair(history(bids / person, task), aligned, row.key)
         check(data.usable.sum() == row.usable, "Inconsistent audit")
         data["gaze_r"] = row.gaze_r
+        data["scan"] = int(row.scan)
         with np.load(cache / (row.key + ".npz"), allow_pickle=False) as z:
             area, x = cleaned(z, row.hz, row.units)
             time = z["time"]
@@ -102,6 +103,30 @@ def describe(values):
         positive=int(sum(x > 0)),
         loo=[loo.min(), loo.max()],
     )
+
+
+def paired_effects(rows):
+    """Use only matched people for a task contrast; retain acquisition order."""
+    frames = []
+    for task, target in TASKS.items():
+        group = rows[rows.task == task]
+        scans = group[["person", "run", "scan"]].drop_duplicates()
+        first = scans.scan - 2 * (scans.run - 1)
+        check(first.isin([1, 2]).all(), "Invalid scan ordinal")
+        order = first.groupby(scans.person)
+        check(order.nunique().eq(1).all(), "Inconsistent alternation")
+        block = pd.DataFrame(
+            {
+                task: gradients(group, target),
+                task + "_first": order.first().eq(1),
+                task + "_runs": order.size(),
+            }
+        )
+        frames.append(block)
+    matched = frames[0].join(frames[1], how="inner")
+    check((matched.affective_first != matched.informative_first).all(), "Conflicting task order")
+    matched["difference"] = matched.affective - matched.informative
+    return matched
 
 
 def benefit(project, people):
@@ -188,9 +213,16 @@ def analyze(rows, project):
                 .to_dict()
             )
         stats[task] = outputs
-    matched = pd.DataFrame(effects).dropna()
-    stats["paired"] = {k: describe(v) for k, v in matched.items()}
-    stats["paired"]["difference"] = describe(matched.affective - matched.informative)
+    matched = paired_effects(rows)
+    stats["paired"] = {k: describe(matched[k]) for k in [*TASKS, "difference"]}
+    stats["points_first"] = int(matched.affective_first.sum())
+    complete = matched[(matched.affective_runs == 2) & (matched.informative_runs == 2)]
+    if len(complete) >= 2:
+        stats["four_runs"] = describe(complete.difference)
+    stats["difference_by_first_task"] = {
+        name: dict(n=len(g), mean=float(g.difference.mean()))
+        for name, g in matched.groupby(np.where(matched.affective_first, "points", "letters"))
+    }
     return stats, pd.DataFrame(effects)
 
 

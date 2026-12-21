@@ -66,6 +66,13 @@ Do not treat a feedback-locked pupil change as a direct measure of valence.
 
 ## Magnitude and behavior
 
+Both tasks are **within person**. First task is counterbalanced across
+people. An informative run numbered 1 within task may be scan 1 or 2.
+Recover order from original logs, not participant number or surviving eye
+files. The task contrast uses only people with usable data for both tasks,
+paired by ID. Inspect both sequence strata and the complete four-run subset.
+Unpaired records contribute to task-specific summaries only.
+
 Use the same aligned and native folders as above. PROJECT is the restricted
 archive containing EVfiles. Run from here after verifying the behavioral
 cohort and deck identities as in the [trial workflow](../trialwise/README.md).
@@ -108,6 +115,43 @@ slopes, additive change divided by run median baseline, extra history terms
 only, and +/-100 ms shifts on jointly usable trials. The latter use rounded
 BIDS onsets. These are exploratory checks; lack of a reliable slope does not
 establish equivalence or affective neutrality.
+
+## Behavioral validation
+
+```bash
+python postscan.py "$BEHAVIOR" "$PROJECT" "$PRIVATE/aligned" "$PRIVATE/postscan.json"
+python sampling.py "$PROJECT" "$BEHAVIOR" "$PRIVATE/sampling.json"
+```
+
+Use one verified copy of the original behavioral archive. Inventory numeric
+folders, not practice subfolders. Report overlap with each cohort before
+attempting any validation. For complete pairs check the bonus answer and
+difficulty vectors, the purchasing condition balance and the premium flag.
+The bonus files lack randomized item IDs. The purchasing task records chosen
+price and whether it was higher, not both offers or the chosen deck.
+Under the archived scoring convention condition 1 indexes paying extra for
+points, condition 2 for information. Do not infer a dollar valuation, link
+to individual bonus questions, or pool excluded cases into the study.
+
+The separate sampling check uses both tasks for each behavioral participant
+without requiring eye or postscan records. Verify deck, feedback, timing and
+alternation against original files. Before each decision, average the
+possible absolute evidence changes for each deck under its predictive
+outcome distribution. The analogous score over the four point outcomes is
+a within-person comparison, not a claim that points answer bonus questions.
+Update only after feedback; carry beliefs across runs within task and clear
+immediate repetition at misses and run boundaries.
+
+Fit separate three-deck conditional logistic models with fixed unit L2
+penalty. Center across alternatives, scale with training data and hold out
+the same person in each task. Controls include deck, immediate repetition,
+exposure (linear, log and reciprocal posterior total), and predicted points
+for the point task. Compare with adding predictive entropy, then expected
+evidence change. Positive increment means lower held-out mean log loss
+relative to entropy plus controls. Compare increments **within person**
+(letters minus points), also by first task. Fold training sets overlap;
+participant summaries are descriptive, not independent-fold tests.
+Sampling behavior cannot substitute for observed bonus performance.
 
 ## Joint pilot
 
