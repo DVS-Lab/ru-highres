@@ -93,6 +93,13 @@ atlas area at two levels per region, independent of the correction result.
 Teal outlines are only guides; they are not individual segmentations or
 the final RSA masks. Striatum combines caudate, putamen and accumbens.
 
+If accumbens coverage is unexpectedly low, run
+`python mask_check.py "$DERIVATIVES/$SUB" "$ATLAS" "$QC"` with the same
+transform and atlas. The diagnostic selects the slice with most excluded
+accumbens voxels for each run (largest atlas section if none are excluded).
+Its counts are on the functional grid, not the T1w grid used for common
+coverage. A visible reference signal alone does not justify editing masks.
+
 Coverage uses the **entire** atlas region mapped to the anatomical grid as
 denominator, not just voxels within the acquired slab. The numerator is
 geometric field of view, brain mask, or intersection of all four brain masks.
