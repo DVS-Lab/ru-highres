@@ -8,6 +8,7 @@ from evidence import comparisons
 from postscan import postscan_summary
 from responses import paired_effects
 from sampling import design, expected_shift, evaluate
+from task_contrast import persistence, transfer
 
 
 def test_expected_shift_and_no_lookahead():
@@ -90,3 +91,36 @@ def test_choice_loss_uniform_without_utility_differences():
     assert result["choices"] == 15
     assert result["with_shift"] == pytest.approx(np.log(3))
     np.testing.assert_allclose(gains, 0)
+
+
+def test_run_transfer_keeps_mapping_and_freezes_first_run():
+    rows = pd.DataFrame(dict(run=[1] * 3 + [2] * 3, deck=[1, 2, 3] * 2, outcome=list("DKXDKX")))
+    score = transfer(rows, "informative")
+    assert score["identity_gain"] == pytest.approx(2 / 3)
+    assert score["over_pool"] == pytest.approx(np.log2(7 / 5))
+    rows.loc[3:, "deck"] = [3, 1, 2]
+    assert transfer(rows, "informative")["identity_gain"] < 0
+    rows["outcome"] = "D"
+    assert transfer(rows, "informative")["identity_gain"] == pytest.approx(0)
+
+
+def test_persistence_uses_only_eligible_transitions():
+    rng = np.random.default_rng(5)
+    points = np.tile([1, 4], 40)
+    rows = pd.DataFrame(
+        dict(
+            points=points,
+            trial=np.tile(np.arange(1, 41), 2),
+            run=np.repeat([1, 2], 40),
+            exposure=rng.integers(0, 30, 80),
+            rt=rng.random(80),
+            legacy_repeat=rng.integers(0, 2, 80),
+            deck=rng.integers(1, 4, 80),
+            stay_next=(points == 4).astype(float),
+        )
+    )
+    rows.loc[rows.trial == 40, "stay_next"] = np.nan
+    expected = rows.stay_next.std() * 100
+    rows.loc[rows.trial == 40, "points"] = 1
+    for value in persistence(rows, "affective").values():
+        assert value == pytest.approx(expected)

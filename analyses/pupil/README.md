@@ -153,6 +153,36 @@ relative to entropy plus controls. Compare increments **within person**
 participant summaries are descriptive, not independent-fold tests.
 Sampling behavior cannot substitute for observed bonus performance.
 
+## Paired task contrast
+
+```bash
+python task_contrast.py "$PROJECT" "$BEHAVIOR" "$PRIVATE/task-contrast.json"
+```
+
+This check does not use eye data or require tracking exclusions. Retain
+both tasks for everyone, with an overlapping imaging subset as a sensitivity
+check. Report task differences within person, including by first task.
+
+1. **Available structure.** Freeze the one-count-per-category estimates
+   from the first run of each task. Score outcomes given the chosen decks
+   in the second run using mean negative log base two probability. Compare
+   the actual mapping to the mean over all six deck assignments (including
+   the actual one), and separately to a pooled forecast ignoring deck.
+   Positive gain means lower loss using the true mapping. This checks
+   information available in the sampled sequences, not participant learning.
+2. **Subsequent behavior.** Fit participant-by-task linear probability
+   slopes of next-trial deck repetition on within-person/task standardized
+   points or realized evidence shift. Score beliefs on all answered trials
+   before selecting adjacent decisions within a run. Both tasks adjust for
+   run, linear and quadratic trial, prior exposure, archived response time,
+   repetition of the previous answered deck and deck identity. Also report
+   unadjusted, letter-identity and nonlinear exposure sensitivities.
+   Positive slopes mean more repetition in percentage points per SD.
+   Contrasts are letters minus points. These are exploratory associations
+   between different predictors, not a shared subjective value scale or
+   a test of emotional experience. Intervals are unadjusted participant
+   t intervals, not confirmatory inference after model exploration.
+
 ## Joint pilot
 
 Require the completed [single-trial pilot](../trialwise/README.md) for the
