@@ -20,6 +20,8 @@ compares nominal in-plane sampling, not effective resolution after processing.
 
 - `psychtoolbox/`: MATLAB/Psychtoolbox task code.
 - `docs/prereg/`: preregistration figures.
+- [BIDS reconstruction](analyses/bids_reconstruction/README.md):
+  manifest-based conversion and verification for the archived cohort.
 - [Fieldmap pilot](analyses/fieldmap_pilot/README.md): experimental
   single-participant GRE correction and regional quality checks. Study
   data, private configuration and participant-level results stay out of Git.

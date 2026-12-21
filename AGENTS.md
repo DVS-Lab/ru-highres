@@ -1,8 +1,11 @@
 # Repository Guidelines
 
-This repository contains two historically separate parts:
+The repository includes:
 
 - `psychtoolbox/`: original MATLAB/Psychtoolbox task materials.
+- `analyses/bids_reconstruction/` and `analyses/fieldmap_pilot/`: study
+  workflows. Keep paths, participant labels, logs, images, reports and
+  all generated results outside the repository. Only use synthetic data in tests.
 - `analyses/openneuro_resolution_benchmark/`: Python tooling for
   characterizing raw BOLD voxel resolution in public OpenNeuro datasets as a
   reviewer-response/contextual analysis.
@@ -10,7 +13,7 @@ This repository contains two historically separate parts:
 For Python work:
 
 - Use Python 3.11 or newer.
-- Keep the package in
+- Keep the OpenNeuro package in
   `analyses/openneuro_resolution_benchmark/src/openneuro_voxels`.
 - Keep raw OpenNeuro NIfTI files, DataLad clones, range-response scratch files,
   and local caches out of Git.
@@ -31,3 +34,6 @@ mypy src
 pytest
 python -m build
 ```
+
+For study workflow changes also run `ruff check analyses/bids_reconstruction
+analyses/fieldmap_pilot` and `pytest -q analyses/fieldmap_pilot` from the root.
