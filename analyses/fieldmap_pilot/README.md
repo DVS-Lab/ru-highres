@@ -151,3 +151,27 @@ python study_panels.py "$DERIVATIVES/$SUB" "$MASKS" "$ATLAS" "$BRIDGE" \
 
 Run `python -m pytest -q test_roi_audit.py` with the scientific dependencies
 above to check mapping order, signal decoding, stage attribution and slices.
+
+### T1w composition of the added mask
+
+After BET and AFNI finish, run the tissue audit on the same participant:
+
+```bash
+python tissue_audit.py "$DERIVATIVES/$SUB" "$PROBES" "$QC/tissue.json"
+```
+
+The script checks that replaying the original settings reproduces the
+exported mask, then separates added, removed and retained voxels. Added
+means padded minus baseline, not the net change in mask size. It checks
+the anatomical segmentation labels against high-probability T1w tissue
+voxels and maps labels and the brain mask into each corrected run with
+nearest-neighbor interpolation and the existing registration.
+
+For each set, divide `GM_WM` by `total` for the fraction labeled gray or
+white matter. CSF, unlabeled locations inside the anatomical mask and
+locations outside it are counted separately. The sensitivity estimate
+`weighted_GM_WM / total` uses linearly interpolated GM and WM probabilities,
+zero outside the anatomical mask. The pooled denominator counts run-voxels,
+not unique anatomical locations. These metrics depend on segmentation and
+registration and cannot establish functional signal quality. Use
+`python -m pytest -q test_tissue_audit.py` for synthetic checks.

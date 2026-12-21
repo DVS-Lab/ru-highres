@@ -105,7 +105,7 @@ def probe(path, first, final, rois, brain, ref):
             candidate = voxels(path / "strip_mask.nii.gz", extended)[central] > 0
         else:
             candidate = voxels(path / (mode + "_mask.nii.gz"), ref) > 0
-        if mode == "replay":
+        if mode == "replay" and first is not None:
             check(np.array_equal(first, candidate), "BET baseline differs")
         stats[mode] = dict(
             total=int(candidate.sum()),
