@@ -5,7 +5,6 @@ import pandas as pd
 from openneuro_voxels.aggregate import (
     create_dataset_resolution_summary,
     create_sensitivity_summary,
-    create_single_band_rankings,
     create_single_band_summary,
 )
 
@@ -66,11 +65,15 @@ def test_single_band_summary_excludes_multiband_and_unknown() -> None:
 
     summary = create_dataset_resolution_summary(frame)
     single_band = create_single_band_summary(summary)
-    rankings = create_single_band_rankings(summary, reference_lr_mm=1.75, reference_ap_mm=1.75)
 
     assert single_band["dataset_accession"].tolist() == ["ds1"]
-    assert set(rankings["axis"]) == {"lr", "ap"}
-    assert rankings["n_dataset_resolution_rows"].tolist() == [1, 1]
+
+
+def test_failed_headers_still_count_toward_dataset_total() -> None:
+    frame = pd.DataFrame([_row("ds1", "a", "01", "a", None, 2.0)])
+    frame["dataset_bold_files"] = 4
+    summary = create_dataset_resolution_summary(frame)
+    assert summary.loc[0, "percent_dataset_bold_files"] == 25
 
 
 def _row(
@@ -83,7 +86,7 @@ def _row(
     acquisition_type: str = "single",
 ) -> dict[str, object]:
     acquisition_type_value = {
-        "single": "likely_single_band_or_conventional_epi",
+        "single": "single_band",
         "multiband": "multiband_or_sms",
         "unknown": "unknown",
     }[acquisition_type]

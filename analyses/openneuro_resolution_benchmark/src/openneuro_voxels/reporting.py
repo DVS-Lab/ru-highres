@@ -93,7 +93,7 @@ def build_scan_summary(database: Path) -> dict[str, Any]:
             SELECT qc_flags
             FROM nifti_headers
             """
-        ).fetchall()
+        )
         qc_counts: Counter[str] = Counter()
         for row in rows:
             for flag in json.loads(row["qc_flags"]):

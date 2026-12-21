@@ -5,7 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from openneuro_voxels.sidecars import SidecarIndex, classify_acquisition_metadata
+from openneuro_voxels.acquisition import classify_acquisition_metadata
+from openneuro_voxels.sidecars import SidecarIndex
 
 
 def test_inherit_echo_metadata_and_cache_across_runs() -> None:

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
+from openneuro_voxels.acquisition import compare_task_spacing
 from openneuro_voxels.config import OutputConfig
 
 
@@ -20,6 +22,7 @@ def load_file_level_headers(database: Path) -> pd.DataFrame:
         query = """
             SELECT
                 o.dataset_accession,
+                d.object_count AS dataset_bold_files,
                 o.key,
                 o.size,
                 o.etag,
@@ -76,6 +79,8 @@ def load_file_level_headers(database: Path) -> pd.DataFrame:
                 h.qc_flags
             FROM s3_objects o
             JOIN nifti_headers h ON h.key = o.key
+            JOIN datasets d ON d.accession = o.dataset_accession
+            WHERE o.scan_status='success'
         """
         frame = pd.read_sql_query(query, connection)
     finally:
@@ -90,7 +95,7 @@ def load_file_level_headers(database: Path) -> pd.DataFrame:
     frame["metadata_source_keys"] = frame["metadata_source_keys"].map(
         lambda value: tuple(_loads_json(value) or [])
     )
-    frame["metadata_json"] = frame["metadata_json"].map(_loads_json)
+    # Keep arbitrary JSON as text: public sidecars can disagree on nested field types.
     frame["resting_state"] = frame["task"].eq("rest")
     return frame
 
@@ -121,9 +126,7 @@ def create_dataset_resolution_summary(
     if primary.empty:
         return _empty_summary()
 
-    dataset_totals = (
-        file_headers.groupby("dataset_accession")["key"].count().rename("dataset_bold_files")
-    )
+    dataset_totals = _dataset_totals(file_headers)
     group_cols = [
         "dataset_accession",
         "canonical_voxel_size_lr_mm",
@@ -165,9 +168,8 @@ def create_dataset_resolution_summary(
                 "run_labels": _join_unique(group["run"]),
                 "echo_labels": _join_unique(group["echo"]),
                 "acquisition_type_labels": _join_unique(group["acquisition_type"]),
-                "likely_single_band_present": bool(
-                    group["acquisition_type"].eq("likely_single_band_or_conventional_epi").any()
-                ),
+                "acquisition_evidence": _join_unique(group["acquisition_type_confidence"]),
+                "single_band_present": bool(group["acquisition_type"].eq("single_band").any()),
                 "multiband_or_sms_present": bool(
                     group["acquisition_type"].eq("multiband_or_sms").any()
                 ),
@@ -198,24 +200,31 @@ def create_dataset_resolution_summary(
     )
 
 
+def _dataset_totals(file_headers: pd.DataFrame) -> pd.Series:
+    groups = file_headers.groupby("dataset_accession")
+    if "dataset_bold_files" in file_headers:
+        return groups["dataset_bold_files"].max()
+    return groups["key"].count()
+
+
 def create_native_axis_summary(file_headers: pd.DataFrame) -> pd.DataFrame:
     """Summarize files whose affine could not be mapped to anatomical axes."""
 
-    if file_headers.empty:
-        return pd.DataFrame()
-    native = file_headers[~file_headers["axis_mapping_successful"].astype(bool)].copy()
-    if native.empty:
-        return pd.DataFrame()
     cols = [
         "dataset_accession",
         "native_voxel_size_x_mm",
         "native_voxel_size_y_mm",
         "native_voxel_size_z_mm",
     ]
+    native = file_headers[~file_headers["axis_mapping_successful"].astype(bool)].copy()
+    if native.empty:
+        return pd.DataFrame(
+            columns=[*cols, "n_files", "percent_dataset_bold_files", "representative_s3_key",
+                     "qc_flags"]
+        )
+    native[cols[1:]] = native[cols[1:]].round(3)
     rows = []
-    dataset_totals = (
-        file_headers.groupby("dataset_accession")["key"].count().rename("dataset_bold_files")
-    )
+    dataset_totals = _dataset_totals(file_headers)
     for group_key, group in native.groupby(cols, dropna=False):
         dataset = str(group_key[0])
         total = int(dataset_totals.loc[dataset])
@@ -274,69 +283,15 @@ def create_common_triplets(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def create_single_band_summary(summary: pd.DataFrame) -> pd.DataFrame:
-    """Filter dataset-resolution rows to likely single-band/conventional EPI data."""
+    """Keep homogeneous dataset-resolution rows with positive single-band evidence."""
 
     if summary.empty or "acquisition_type_labels" not in summary:
         return summary.iloc[0:0].copy()
     return summary[
-        summary["likely_single_band_present"].astype(bool)
+        summary["single_band_present"].astype(bool)
         & ~summary["multiband_or_sms_present"].astype(bool)
         & ~summary["unknown_acquisition_type_present"].astype(bool)
     ].copy()
-
-
-def create_single_band_rankings(
-    summary: pd.DataFrame,
-    *,
-    reference_lr_mm: float = 1.75,
-    reference_ap_mm: float = 1.75,
-) -> pd.DataFrame:
-    """Rank the study's in-plane voxel size against likely single-band OpenNeuro rows."""
-
-    single_band = create_single_band_summary(summary)
-    rows: list[dict[str, Any]] = []
-    for axis, column, reference in [
-        ("lr", "voxel_size_lr_mm", reference_lr_mm),
-        ("ap", "voxel_size_ap_mm", reference_ap_mm),
-    ]:
-        values = single_band[column].dropna()
-        n = int(values.shape[0])
-        if n == 0:
-            percent_finer_or_equal = None
-            percent_coarser_or_equal = None
-            n_finer_or_equal = 0
-            n_finer = 0
-            n_equal = 0
-            n_coarser = 0
-            n_coarser_or_equal = 0
-            rank = None
-        else:
-            n_finer_or_equal = int((values <= reference).sum())
-            n_finer = int((values < reference).sum())
-            n_equal = int((values == reference).sum())
-            n_coarser = int((values > reference).sum())
-            n_coarser_or_equal = int((values >= reference).sum())
-            rank = n_finer + 1
-            percent_finer_or_equal = 100.0 * n_finer_or_equal / n
-            percent_coarser_or_equal = 100.0 * n_coarser_or_equal / n
-        rows.append(
-            {
-                "reference_label": "ru_highres_in_plane",
-                "axis": axis,
-                "reference_voxel_size_mm": reference,
-                "comparison_group": "likely_single_band_or_conventional_epi",
-                "n_dataset_resolution_rows": n,
-                "reference_rank_when_smaller_is_better": rank,
-                "n_rows_finer_than_reference": n_finer,
-                "n_rows_equal_to_reference": n_equal,
-                "n_rows_coarser_than_reference": n_coarser,
-                "n_rows_finer_or_equal_to_reference": n_finer_or_equal,
-                "n_rows_coarser_or_equal_to_reference": n_coarser_or_equal,
-                "percent_rows_finer_or_equal_to_reference": percent_finer_or_equal,
-                "percent_rows_coarser_or_equal_to_reference": percent_coarser_or_equal,
-            }
-        )
-    return pd.DataFrame(rows)
 
 
 def write_aggregation_outputs(
@@ -356,7 +311,8 @@ def write_aggregation_outputs(
     native = create_native_axis_summary(file_headers)
     common = create_common_triplets(summary)
     single_band = create_single_band_summary(summary)
-    single_band_rankings = create_single_band_rankings(summary)
+    with closing(sqlite3.connect(database)) as db:
+        rankings = pd.DataFrame(compare_task_spacing(db))
 
     outputs = {
         "file_level_headers_parquet": config.results_dir / "file_level_headers.parquet",
@@ -372,6 +328,7 @@ def write_aggregation_outputs(
         / "dataset_resolution_single_band_summary.csv",
         "single_band_reference_rankings_csv": config.results_dir
         / "single_band_reference_rankings.csv",
+        "task_reference_rankings_csv": config.results_dir / "task_reference_rankings.csv",
         "common_resolution_triplets_csv": config.results_dir / "common_resolution_triplets.csv",
     }
 
@@ -381,7 +338,10 @@ def write_aggregation_outputs(
     sensitivity.to_csv(outputs["dataset_resolution_sensitivity_csv"], index=False)
     native.to_csv(outputs["dataset_resolution_native_summary_csv"], index=False)
     single_band.to_csv(outputs["dataset_resolution_single_band_summary_csv"], index=False)
-    single_band_rankings.to_csv(outputs["single_band_reference_rankings_csv"], index=False)
+    rankings.to_csv(outputs["task_reference_rankings_csv"], index=False)
+    rankings[rankings["comparison_group"].str.startswith("single_band")].to_csv(
+        outputs["single_band_reference_rankings_csv"], index=False
+    )
     common.to_csv(outputs["common_resolution_triplets_csv"], index=False)
     return outputs
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import UTC, datetime
 from io import BytesIO
@@ -8,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 from botocore.exceptions import ClientError
 
+from openneuro_voxels.acquisition import compare_task_spacing
 from openneuro_voxels.config import ScanConfig
 from openneuro_voxels.s3 import get_range
 from openneuro_voxels.scan import discover, scan_database
@@ -22,7 +24,8 @@ def listing(client, database, manifest):
         for key, etag in manifest.items()
     ]
     client.get_paginator.return_value.paginate.return_value = [
-        {"Contents": contents[:1]}, {"Contents": contents[1:]}
+        {"Contents": contents[:1]},
+        {"Contents": contents[1:]},
     ]
     return discover(database_path=database, client=client, bucket="test", datasets=["ds1"])
 
@@ -98,3 +101,59 @@ def test_never_read_non_range_response():
         get_range(client, bucket="test", key=IMAGE, range_bytes=540)
     body.read.assert_not_called()
     body.close.assert_called_once()
+
+
+def test_task_ranking_reclassifies_legacy_metadata_and_counts_each_triplet_once():
+    with sqlite3.connect(":memory:") as db:
+        db.executescript("""
+            CREATE TABLE s3_objects(
+                key, dataset_accession, task, metadata_status, metadata_json, scan_status
+            );
+            CREATE TABLE nifti_headers(
+                key, image_shape, native_voxel_size_x_mm, native_voxel_size_y_mm,
+                native_voxel_size_z_mm, canonical_voxel_size_lr_mm,
+                canonical_voxel_size_ap_mm, canonical_voxel_size_is_mm,
+                qc_flags, axis_mapping_successful, qform_code, sform_code
+            );
+        """)
+
+        def add(key, ds, mm, task="task", status="success", **meta):
+            data = {"SliceTiming": [0, 0.5, 1], "MagneticFieldStrength": 3, **meta}
+            db.execute(
+                "INSERT INTO s3_objects VALUES (?,?,?,'found',?,?)",
+                (key, ds, task, json.dumps(data), status),
+            )
+            if status == "success":
+                # Slice axis is i, so a 4-mm first axis is not an in-plane measurement.
+                db.execute(
+                    """INSERT INTO nifti_headers VALUES
+                       (?, '[3, 32, 32, 100]', 4, 1, ?, 4, 1, ?, '[]', 1, 1, 1)""",
+                    (key, mm, mm),
+                )
+
+        add(1, "ds1", 1.5)
+        add(2, "ds1", 1.5)
+        add(3, "ds1", 2.0)
+        add(4, "ds2", 1.758, MultibandAccelerationFactor=1)
+        add(5, "ds3", 1.2, task="RestEyesClosed")
+        add(6, "ds4", 1.4)
+        add(7, "ds4", 2.4, status="failed")
+        add(8, "ds5", 1.2, SliceTiming=[])
+        add(9, "ds6", 1.2)
+        add(
+            10,
+            "ds6",
+            1.2,
+            SliceTiming=[],
+            MultibandAccelerationFactor=2,
+            SliceEncodingDirection="i",
+        )
+        rows = {(r["comparison_group"], r["unit"]): r for r in compare_task_spacing(db)}
+        all_rows = rows["single_band", "dataset_resolution"]
+        assert all_rows["n"] == 3
+        assert all_rows["n_finer"] == all_rows["n_tied"] == all_rows["n_coarser"] == 1
+        assert all_rows["reference_insertion_rank"] == 2
+        assert rows["single_band_3T", "dataset_finest_eligible"]["n"] == 2
+        assert rows["single_band_explicit", "dataset_resolution"]["n"] == 1
+        assert rows["multiband_or_sms", "dataset_resolution"]["n"] == 0
+        assert rows["multiband_or_sms", "dataset_resolution"]["reference_insertion_rank"] is None

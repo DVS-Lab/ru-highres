@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import numpy as np
 
+from openneuro_voxels.acquisition import classify_acquisition_metadata
 from openneuro_voxels.bids_entities import parse_bids_entities
 from openneuro_voxels.database import VoxelScanDatabase
 from openneuro_voxels.nifti_header import header_to_record
 from openneuro_voxels.s3 import S3Object
-from openneuro_voxels.sidecars import classify_acquisition_metadata
 
 
 def test_successful_same_etag_is_skipped(tmp_path) -> None:

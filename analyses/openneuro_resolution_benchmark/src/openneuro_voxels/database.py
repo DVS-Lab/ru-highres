@@ -11,9 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from openneuro_voxels.acquisition import AcquisitionMetadata
 from openneuro_voxels.nifti_header import NiftiHeaderRecord
 from openneuro_voxels.s3 import S3Object
-from openneuro_voxels.sidecars import AcquisitionMetadata
 
 SCHEMA_VERSION = 3
 

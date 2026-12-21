@@ -17,6 +17,7 @@ from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
 from openneuro_voxels import __version__
+from openneuro_voxels.acquisition import AcquisitionMetadata
 from openneuro_voxels.config import ScanConfig
 from openneuro_voxels.database import VoxelScanDatabase, utc_now
 from openneuro_voxels.nifti_header import (
@@ -31,7 +32,7 @@ from openneuro_voxels.s3 import (
     list_bold_objects,
     list_dataset_prefixes,
 )
-from openneuro_voxels.sidecars import AcquisitionMetadata, SidecarIndex
+from openneuro_voxels.sidecars import SidecarIndex
 
 DEFAULT_RANGE_STEPS = (8 * 1024, 32 * 1024, 128 * 1024, 512 * 1024, 2 * 1024 * 1024)
 
