@@ -19,11 +19,12 @@ label:has(:checked){color:#101518;background:#83e6df}
 input{margin:0;accent-color:#16413f}
 .heads,#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .heads{font-weight:600;color:#b2ccc9;margin-top:14px}
-.frame{overflow:hidden;position:relative;aspect-ratio:604/1374}
-img{display:block;width:312.0861%;height:auto;position:absolute;top:-10.99%;user-select:none}
-#t1{left:-2%}
-#bold{left:-102%}
-body:has(#after:checked) #bold{left:-202%}
+/* Match compare.py's subplot pitch: 0.95 * 1.035 / (3 + 2 * 0.035). */
+.frame{overflow:hidden;position:relative;aspect-ratio:603.7219/1330}
+img{display:block;width:312.2295%;height:auto;position:absolute;top:-11.35%;user-select:none}
+#t1{left:-6.11475%}
+#bold{left:-106.11475%}
+body:has(#after:checked) #bold{left:-206.11475%}
 #legend{color:#b2ccc9;margin:10px 0 22px;font-size:14px}
 a{color:#83e6df}
 @media(max-width:650px){body{font-size:14px}main,header{padding-inline:8px}
