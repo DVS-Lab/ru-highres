@@ -7,6 +7,9 @@ pilot or release. Large audit artifacts such as complete SQLite databases and
 file-level Parquet exports should be attached to a versioned GitHub Release
 instead of committed to Git.
 
-Single-band/conventional EPI stratification outputs are written to
-`dataset_resolution_single_band_summary.csv` and
-`single_band_reference_rankings.csv`.
+The committed tables are a six-accession pilot only. For the full evidence
+rules and reference definition see the [analysis README](../README.md).
+`dataset_resolution_single_band_summary.csv` includes resting-state scans.
+`task_reference_rankings.csv` compares non-rest task resolutions and
+`single_band_reference_rankings.csv` is its single-band subset.
+The 25 full-image validation comparisons are from the earlier June pilot.

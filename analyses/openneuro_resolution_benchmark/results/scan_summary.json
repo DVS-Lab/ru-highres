@@ -1,56 +1,49 @@
 {
-  "acquisition_type_counts": {
-    "likely_single_band_or_conventional_epi": 291,
-    "unknown": 465
+  "acquisition_evidence_counts": {
+    "insufficient_evidence": 148,
+    "slice_timing": 609
   },
+  "acquisition_type_counts": {
+    "single_band": 609,
+    "unknown": 148
+  },
+  "discovery_errors": {},
   "failure_percentage": 0.0,
   "metadata_status_counts": {
-    "found": 291,
-    "missing": 465
+    "found": 757
   },
-  "number_bold_files_discovered": 756,
+  "number_bold_files_discovered": 757,
   "number_containing_bold_data": 5,
   "number_datasets_with_multiple_resolutions": 2,
   "number_datasets_with_one_resolution": 3,
   "number_failed": 0,
   "number_openneuro_dataset_prefixes_examined": 6,
-  "number_successfully_parsed": 756,
+  "number_pending": 0,
+  "number_successfully_parsed": 757,
   "number_unique_dataset_resolution_observations": 8,
   "openneuro_bucket_snapshot": "current public S3 object tree at scan time",
   "qc_flag_counts": {},
   "scan_runs": [
     {
       "command": "scan",
-      "finished_at": "2026-06-17T01:46:09+00:00",
-      "git_commit": "b107b8ceef2ecb41cef7dc0059f995b51a799f10",
-      "started_at": "2026-06-17T01:45:40+00:00"
+      "finished_at": "2026-12-21T02:00:05+00:00",
+      "git_commit": "b27aa422c38175f171859b4abbfd9edd8ec961cc",
+      "started_at": "2026-12-21T01:59:20+00:00"
     },
     {
       "command": "scan",
-      "finished_at": "2026-06-17T01:48:14+00:00",
-      "git_commit": "b107b8ceef2ecb41cef7dc0059f995b51a799f10",
-      "started_at": "2026-06-17T01:48:12+00:00"
-    },
-    {
-      "command": "scan",
-      "finished_at": "2026-06-17T01:55:32+00:00",
-      "git_commit": "b107b8ceef2ecb41cef7dc0059f995b51a799f10",
-      "started_at": "2026-06-17T01:55:32+00:00"
-    },
-    {
-      "command": "scan",
-      "finished_at": "2026-06-17T15:47:48+00:00",
-      "git_commit": "6844194822e80718d6f77a04141701a53e6da6a9",
-      "started_at": "2026-06-17T15:46:59+00:00"
+      "finished_at": "2026-12-21T02:05:05+00:00",
+      "git_commit": "b27aa422c38175f171859b4abbfd9edd8ec961cc",
+      "started_at": "2026-12-21T02:05:05+00:00"
     }
   ],
-  "scan_summary_created_at": "2026-06-17T15:49:18+00:00",
+  "scan_summary_created_at": "2026-12-21T02:24:14+00:00",
   "software_versions": [
     {
-      "git_commit": "6844194822e80718d6f77a04141701a53e6da6a9",
-      "n_successful_files": 756,
+      "git_commit": "b27aa422c38175f171859b4abbfd9edd8ec961cc",
+      "n_successful_files": 757,
       "package_version": "0.1.0"
     }
   ],
-  "total_compressed_bytes_retrieved": 6193152
+  "total_compressed_bytes_retrieved": 6201344
 }

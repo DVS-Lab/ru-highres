@@ -1,3 +1,7 @@
-reference_label,axis,reference_voxel_size_mm,comparison_group,n_dataset_resolution_rows,reference_rank_when_smaller_is_better,n_rows_finer_than_reference,n_rows_equal_to_reference,n_rows_coarser_than_reference,n_rows_finer_or_equal_to_reference,n_rows_coarser_or_equal_to_reference,percent_rows_finer_or_equal_to_reference,percent_rows_coarser_or_equal_to_reference
-ru_highres_in_plane,lr,1.75,likely_single_band_or_conventional_epi,6,1,0,0,6,0,6,0.0,100.0
-ru_highres_in_plane,ap,1.75,likely_single_band_or_conventional_epi,6,1,0,0,6,0,6,0.0,100.0
+comparison_group,unit,reference_max_in_plane_mm,n_task_triplets_before_band_and_plane_filters,n_datasets,n,n_finer,n_tied,n_coarser,percent_finer_or_tied,reference_insertion_rank
+single_band,dataset_resolution,1.758,7,2,4,0,0,4,0.0,1.0
+single_band,dataset_finest_eligible,1.758,7,2,2,0,0,2,0.0,1.0
+single_band_3T,dataset_resolution,1.758,7,1,3,0,0,3,0.0,1.0
+single_band_3T,dataset_finest_eligible,1.758,7,1,1,0,0,1,0.0,1.0
+single_band_explicit,dataset_resolution,1.758,7,0,0,0,0,0,,
+single_band_explicit,dataset_finest_eligible,1.758,7,0,0,0,0,0,,

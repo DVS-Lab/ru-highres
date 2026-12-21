@@ -69,7 +69,7 @@ From this directory, use Python 3.11 or newer:
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.lock -e ".[dev]"
 ```
 
 ## Commands
@@ -91,7 +91,8 @@ openneuro-voxels scan \
   --resume
 ```
 
-Run the normal pipeline:
+Run the full pipeline (not the pilot). This replaces the tables and figures in
+this working directory; use a separate checkout or clean output directory:
 
 ```bash
 openneuro-voxels all \
@@ -129,6 +130,7 @@ Primary tabular outputs:
 - `results/dataset_resolution_sensitivity.csv`
 - `results/dataset_resolution_single_band_summary.csv`
 - `results/single_band_reference_rankings.csv`
+- `results/task_reference_rankings.csv`
 - `results/common_resolution_triplets.csv`
 - `results/scan_summary.json`
 - `results/file_level_errors.csv`
@@ -153,99 +155,88 @@ tasks.
 
 ## Acquisition-Type Stratification
 
-The scanner also attempts to retrieve BIDS JSON sidecar metadata for each BOLD
-object. It uses BIDS-style inheritance candidates from general to specific
-sidecars, merges any JSON files found, and records the source sidecar keys in
-the file-level audit table.
+Discovery indexes actual BOLD JSON keys and ETags. For each image we look for
+matching entity subsets in ancestor directories, including echo-specific files.
+We merge from root to leaf per the [BIDS inheritance rules](https://bids-specification.readthedocs.io/en/stable/common-principles.html#the-inheritance-principle).
+Multiple matches on the same level are ambiguous. Failed, ambiguous or missing
+metadata cannot establish band type. Rerun discovery first on pre-v3 databases;
+it will invalidate legacy labels, refresh changed JSON, and retain unchanged
+successful headers. For a new snapshot, use a separate database. Discovery
+refreshes only the accessions that it visits.
 
-Acquisition type is classified conservatively:
+The [BIDS multiband factor](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#slice-acceleration)
+is optional. Missing evidence is **not** evidence for single-band acquisition.
 
-- `multiband_or_sms`: explicit `MultibandAccelerationFactor` or
-  `SliceAccelerationFactor` greater than 1, or sequence/protocol text indicating
-  multiband/SMS.
-- `likely_single_band_or_conventional_epi`: sidecar metadata was found and did
-  not contain multiband/SMS evidence.
-- `unknown`: sidecar metadata was missing or unavailable.
+- Explicit: MultibandAccelerationFactor or SliceAccelerationFactor equal to 1
+  indicates single-band, and an integer above 1 indicates multiband.
+- Inferred: a complete slice timing vector with unique times suggests single-band;
+  uniform repeated times in at least two groups suggest simultaneous slices.
+  Times must be nonnegative and below TR if given. SliceEncodingDirection
+  identifies the slice axis; otherwise the timing length must match just one
+  spatial dimension. Timing precision and metadata errors can affect inference.
+- Sequence text suggestive of SMS can flag possible multiband data. Contradictions
+  between band evidence, 3D acquisitions, invalid factors, or insufficient
+  information stay unknown. In-plane acceleration is recorded separately.
 
-In-plane acceleration such as GRAPPA is recorded separately as
-`inplane_acceleration_factor`; it is not treated as multiband acceleration. This
-distinction is important for reviewer-response figures because multiband/SMS
-datasets can occupy a different spatial/temporal tradeoff space than regular
-single-band task fMRI.
+The single-band summary retains homogeneous primary triplets across all tasks.
+The separate task comparison (task_reference_rankings.csv) reclassifies stored
+JSON, not old group labels. It uses datasets with all discovered headers parsed,
+no outstanding discovery error, and task labels not starting with "rest"
+(case-insensitive). This is a proxy for task fMRI, not a curated task list.
+It groups eligible task files by dataset and anatomical triplet, excludes
+unknown/mixed band or unresolved/inconsistent in-plane measurements, and
+compares the **larger** of the two native in-plane spacings to 1.7578125 mm,
+rounded to 1.758 mm at the same 0.001 mm precision as the comparison data.
+No native slice axis or anatomical plane is assumed. The ranking additionally
+excludes axes outside 0.25 to 20 mm; the primary histograms retain flagged
+implausible values. This is nominal sampling, not measured resolving power.
 
-`results/dataset_resolution_single_band_summary.csv` filters the primary
-dataset-resolution rows to groups that are likely single-band/conventional EPI
-and have no multiband/SMS or unknown files. `results/single_band_reference_rankings.csv`
-compares the Rutgers high-resolution in-plane voxel size (1.75 mm) against that
-filtered group. Smaller voxel sizes rank as finer resolution.
+For each band group the table reports dataset-resolution rows and a sensitivity
+analysis using the finest eligible resolution per accession. The 3T subsets
+require reported 3T on every contributing file. The explicit single-band subset
+requires a reported factor of 1. The reference insertion rank is one plus the
+strictly finer count; ties are separate. Empty groups have no rank. Groups
+can overlap. The single_band_reference_rankings.csv file contains just the
+single-band subsets. Neither these data nor a difference between groups
+establishes the effect or cost of acceleration.
 
 ## Current Pilot Provenance
 
-The committed pilot outputs were generated from the public OpenNeuro S3 object
-tree on 2026-06-17 UTC. The SQLite audit rows record header extraction with
-package version `0.1.0` at Git commit
-`b107b8ceef2ecb41cef7dc0059f995b51a799f10`; later commits on this branch add
-documentation and reporting/validation refinements.
+**Pilot only, not a population ranking.** On 2026-12-21 UTC the scanner
+(version 0.1.0, commit b27aa42) listed the then-current public S3 tree for
+six accessions. Aggregation and reporting used c4113d7. To reproduce against
+the live tree from this directory, use a fresh pilot database:
 
-Pilot datasets examined:
-
-- `ds000001`
-- `ds000005`
-- `ds000102`
-- `ds000117`
-- `ds000210`
-- `ds000246` (no matching raw BOLD files found)
-
-Pilot summary:
-
-- Dataset prefixes examined: 6
-- Datasets containing raw BOLD data: 5
-- Raw BOLD files discovered: 756
-- Headers successfully parsed: 756
-- Failed headers: 0
-- Failure percentage: 0.0%
-- Compressed bytes retrieved for header extraction: 6,193,152
-- Dataset-resolution observations: 8
-- Datasets with one resolution: 3
-- Datasets with multiple resolutions: 2
-- QC flags: none
-- Likely single-band/conventional pilot rows with sidecar metadata: 6
-- Unknown acquisition-type pilot rows due to missing sidecars: 2
-
-The pilot includes task datasets, a resting-state dataset, a multi-task dataset,
-and a multi-echo dataset. `ds000210` contains both `rest` and `cuedSGT` task
-labels and echo labels `1`, `2`, and `3`.
-
-In the current pilot, the 1.75 mm Rutgers in-plane reference ranks first among
-the six likely single-band/conventional dataset-resolution rows on both the LR
-and AP axes. This pilot ranking is not a substitute for the full OpenNeuro scan,
-but it verifies the ranking machinery and sidecar stratification.
-
-Resume behavior was checked by rerunning `openneuro-voxels scan --resume`
-against the pilot database. The rerun reported:
-
-```text
-requested=0, successes=0, failures=0
+```bash
+openneuro-voxels all --database results/pilot.sqlite --workers 8 \
+  --requests-per-second 24 --resume \
+  --dataset ds000001 --dataset ds000005 --dataset ds000102 \
+  --dataset ds000117 --dataset ds000210 --dataset ds000246
 ```
 
-This demonstrates that already-successful key/ETag pairs were skipped instead
-of duplicated.
+Five datasets contained raw BOLD; ds000246 had none. All 757 headers parsed
+(0 failures, 6,201,344 ranged bytes, no QC flags). Three datasets had a single
+resolution and two had multiple resolutions, yielding eight primary rows.
+The primary histogram inputs are unchanged from the June pilot; an additional
+ds000117 file collapsed into an existing triplet. The scanner found JSON for
+all files, including six shared echo-specific JSON files for ds000210.
+609 images were consistent with single-band timing; 148 were indeterminate.
+Only two datasets contributed to the inferred single-band task comparison.
+There were no explicit single-band comparators. The pilot cannot establish
+where the study ranks across OpenNeuro.
+
+Rerunning scan --resume requested zero objects. An offline test also interrupts
+an active scan after four committed objects and checks that only the final object
+is requested on restart, with no duplicate records.
 
 ## Validation
 
-The validation command sampled 25 successfully parsed pilot files using seed
-`20260616`, explicitly downloaded those full NIfTI files to a temporary
-directory, and compared partial-header native zooms with `nibabel.load()` on the
-complete local files.
-
-Validation result:
-
-```text
-25/25 passed within 1e-6 mm
-maximum absolute difference: 0.0 mm
-```
-
-The validation details are in `results/validation_sample.csv`.
+The earlier June 2026 pilot explicitly downloaded 25 randomly sampled images
+(seed 20260616) into temporary storage. All 25 sets of partial-header zooms
+matched NiBabel's full-file reads to within 1e-6 mm (maximum difference 0).
+See results/validation_sample.csv. This validates header extraction for that
+sample, not subsequent metadata inference or the entire current bucket.
+No full NIfTI downloads were used to refresh the pilot.
 
 ## Aggregation Rules
 

@@ -10,11 +10,11 @@ analysis to examine affective and informative reward representations in
 subcortical regions, especially dorsal/ventral striatum and anterior/posterior
 hippocampus.
 
-The manuscript reports functional BOLD acquisition at 3T with single-shot
-T2*-weighted EPI, GRAPPA R=2, TR=2000 ms, TE=28 ms, matrix 128 x 128, FOV 204
-mm, and 1.75 x 1.75 mm in-plane voxels. The high-resolution acquisition is
-important for the paper's central goal: resolving representational structure
-within relatively small subcortical regions.
+The functional acquisition used 3T single-shot T2*-weighted EPI, GRAPPA R=2,
+TR=2000 ms and TE=28 ms. Native task headers give a 128 x 128 x 30 grid with
+1.7578125 x 1.7578125 x 1.8 mm spacing. Scanner protocol metadata indicate a
+225 mm in-plane field of view and 1.8 mm slice thickness. The benchmark
+compares nominal in-plane sampling, not effective resolution after processing.
 
 ## Repository Layout
 
@@ -33,17 +33,10 @@ to one observation per dataset x unique spatial-resolution triplet, and
 generates figures/tables for comparing this study's acquisition with public
 datasets.
 
-See:
-
-```text
-analyses/openneuro_resolution_benchmark/README.md
-```
-
-The next analysis target is to stratify OpenNeuro BOLD resolution by acquisition
-type, especially likely single-band/conventional EPI versus multiband/SMS
-datasets. That distinction matters because multiband acceleration can support
-different spatial/temporal tradeoffs, while the reviewer concern is most
-directly addressed by comparing against regular single-band task fMRI studies.
+The [benchmark README](analyses/openneuro_resolution_benchmark/README.md)
+describes the primary histograms and separate task comparisons by slice
+acceleration, field strength and evidence source. The committed results are a
+small validation pilot, not a full OpenNeuro rank.
 
 ## Collaboration Note
 

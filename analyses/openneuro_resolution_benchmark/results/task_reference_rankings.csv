@@ -1,0 +1,11 @@
+comparison_group,unit,reference_max_in_plane_mm,n_task_triplets_before_band_and_plane_filters,n_datasets,n,n_finer,n_tied,n_coarser,percent_finer_or_tied,reference_insertion_rank
+single_band,dataset_resolution,1.758,7,2,4,0,0,4,0.0,1.0
+single_band,dataset_finest_eligible,1.758,7,2,2,0,0,2,0.0,1.0
+single_band_3T,dataset_resolution,1.758,7,1,3,0,0,3,0.0,1.0
+single_band_3T,dataset_finest_eligible,1.758,7,1,1,0,0,1,0.0,1.0
+single_band_explicit,dataset_resolution,1.758,7,0,0,0,0,0,,
+single_band_explicit,dataset_finest_eligible,1.758,7,0,0,0,0,0,,
+multiband_or_sms,dataset_resolution,1.758,7,0,0,0,0,0,,
+multiband_or_sms,dataset_finest_eligible,1.758,7,0,0,0,0,0,,
+multiband_or_sms_3T,dataset_resolution,1.758,7,0,0,0,0,0,,
+multiband_or_sms_3T,dataset_finest_eligible,1.758,7,0,0,0,0,0,,
