@@ -109,3 +109,45 @@ absolute voxelwise gradient dot products divided by the product of the two
 gradient-array norms in the dilated region within the corrected mask. It is
 not independent of corrected-image registration. Assess local anatomical
 alignment, signal loss and ROI coverage before considering group processing.
+
+## Study ROI mask audit
+
+Use the same atlas and normalization as above, the retained fMRIPrep work
+directory, and the four binary study masks (`a_hpc`, `p_hpc`, `executive_7sub`,
+`limbic_7sub`, all `.nii.gz`) under `MASKS`. Their 2 mm grid matches FSL MNI152;
+treating them as MNI152NLin6Asym is an assumption to verify with the original
+analysis, not something the affine proves. Set `BRIDGE` to the SHA-checked
+[TemplateFlow transform to 2009c](https://templateflow.s3.amazonaws.com/tpl-MNI152NLin2009cAsym/tpl-MNI152NLin2009cAsym_from-MNI152NLin6Asym_mode-image_xfm.h5).
+Nearest-neighbor label mapping is a coverage check, not a reconstruction of
+the notebook's resampling, threshold or final feature set.
+
+Use fresh private paths for all outputs. Run the probe only with the same
+`FMRIPREP_IMAGE` as the original processing. Omit the first and last commands
+and the `--probes` option for a saved-mask audit alone.
+
+```bash
+umask 077
+bash bet_probe.sh "$WORK" "$SUB" "$PROBES"
+python roi_audit.py "$DERIVATIVES/$SUB" "$WORK" "$MASKS" "$ATLAS" "$BRIDGE" \
+  "$QC/coverage.json" --probes "$PROBES" --signal
+python study_panels.py "$DERIVATIVES/$SUB" "$MASKS" "$ATLAS" "$BRIDGE" \
+  "$PROBES" "$QC/striatum.png"
+```
+
+- `runs` attributes each missing native ROI voxel to the first excluding
+  stage (BET, then AFNI). Slab fractions and `common` use the full T1w ROI
+  denominator; common coverage requires inclusion in all four runs.
+- `--signal` reads 326 volumes of each native preprocessed series. The median
+  of voxelwise mean / sample SD is descriptive only, without detrending.
+  Constant signals are scored as zero and counted with nonpositive values.
+- The probe checks exact BET and final-mask replay. It compares first-pass
+  BET before unwarping on the same grid (not an independent registration),
+  then tests a lower threshold and slice padding with the AFNI pass. Padding
+  is cropped off before AFNI; it cannot recover unacquired slices.
+- Panels deliberately highlight baseline exclusions in informative run 01,
+  using area to break ties. Compare changes outside the ROIs too. These
+  alternatives are diagnostic only; do not patch masks into derivatives or
+  assume previously estimated registrations or confounds remain valid.
+
+Run `python -m pytest -q test_roi_audit.py` with the scientific dependencies
+above to check mapping order, signal decoding, stage attribution and slices.
