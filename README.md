@@ -24,6 +24,8 @@ compares nominal in-plane sampling, not effective resolution after processing.
   and distinctions between the available code and preprint.
 - [Trial-level analyses](analyses/trialwise/README.md): behavioral timing,
   computational models, single-trial estimation and exploratory decoding.
+- [Pupil timing](analyses/pupil/README.md): EyeLink and task log alignment,
+  independent gaze checks and feedback-window coverage.
 - [BIDS reconstruction](analyses/bids_reconstruction/README.md):
   manifest-based conversion and verification for the archived cohort.
 - [Fieldmap pilot](analyses/fieldmap_pilot/README.md): experimental

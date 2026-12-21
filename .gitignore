@@ -129,6 +129,13 @@ dmypy.json
 .pyre/
 
 # Smith Lab ignore (till we get datalad working!)
+*.edf
+*.EDF
+analyses/pupil/**/*.npz
+analyses/pupil/**/*.tsv
+analyses/pupil/**/*.json
+analyses/pupil/**/*.png
+analyses/pupil/**/*.mat
 analyses/trialwise/**/*.tsv
 analyses/trialwise/**/*.json
 analyses/trialwise/**/*.npy
