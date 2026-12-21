@@ -63,3 +63,70 @@ python -m pytest -q test_synchronize.py
 For later modeling, review lost tracking, implausible values, gaze position,
 luminance, blink proximity, carryover and outcome-dependent missingness.
 Do not treat a feedback-locked pupil change as a direct measure of valence.
+
+## Magnitude and behavior
+
+Use the same aligned and native folders as above. PROJECT is the restricted
+archive containing EVfiles. Run from here after verifying the behavioral
+cohort and deck identities as in the [trial workflow](../trialwise/README.md).
+
+```bash
+python responses.py "$BIDS" "$PRIVATE/aligned" "$PRIVATE/native" "$PROJECT" "$PRIVATE/feedback"
+python figure.py "$PRIVATE/feedback"
+python -m pytest -q
+```
+
+For the point task use the displayed reward. For the letter task measure
+change in evidence about the 12 questions in
+[BonusTask.m](../../psychtoolbox/BonusTask.m), one for each letter and
+unordered pair of decks. For each question compute the probability that the
+first deck has a higher rate of that letter than the second. This compares
+two independent beta marginals under the trial workflow's Dirichlet observer.
+Update the chosen deck after each observed letter. Score the trial as
+100 times the mean absolute change across all 12 probabilities, in percentage
+points. E.g., a change of 12 pp on one question and zero elsewhere would
+score 1 pp. Use all earlier answered trials, including those without usable
+pupil data. No answer key or future outcomes enter the score.
+
+This measures **revision**, not improvement, surprise, pleasure or the
+expected value of sampling a deck. It may decline with exposure. Compare
+against a two-count prior, surprise and KL in separate models. As a task
+check only, compare the observer's favored decks after each run with the
+objective key (half credit for ties). This does not recover actual answers.
+Separately add the score to the existing leave-one-person-out next-stay
+model, evaluating both runs regardless of tracking quality. This is an
+indirect behavioral check, not the bonus test.
+
+Fit within-run OLS slopes of percentage pupil change on within-run standardized
+magnitude, adjusting for baseline, trial, button latency from the task log
+and letter identity where applicable. Average runs within person, then give
+each person equal weight. Report descriptive t intervals, signs, leave-one-out
+means, and a paired contrast on the overlapping subset only. Inspect tracking
+retention across levels. Sensitivities include unscaled predictors, unadjusted
+slopes, additive change divided by run median baseline, extra history terms
+(deck, exposure, trial squared), post-feedback gaze, positive gaze correlation
+only, and +/-100 ms shifts on jointly usable trials. The latter use rounded
+BIDS onsets. These are exploratory checks; lack of a reliable slope does not
+establish equivalence or affective neutrality.
+
+## Joint pilot
+
+Require the completed [single-trial pilot](../trialwise/README.md) for the
+same participant, including qc.json, and four screened runs. BETAS must
+point to that pilot's output. Use a new output folder.
+
+```bash
+python combined.py "$BIDS/$SUB" "$PRIVATE/aligned" "$BETAS" "$PRIVATE/joint"
+```
+
+Verify all answered event identities and timings before filtering. Preserve
+the original beta row index. For each task, ROI and held-out run, compare
+pupil prediction from controls alone versus adding either the ROI mean or
+the spatially centered pattern. Use the pilot's ridge prediction procedure
+and fit nuisance regressions on the other run only. Controls: magnitude,
+trial, trial squared, latency, motion, exposure, deck, run-median-normalized
+pupil baseline and letter identity for the letter task. This offline
+normalization uses the run's own baselines. Positive delta_mse means lower
+held-out error. Inspect both directions, trial counts, mask coverage and
+motion before interpretation. Reverse folds are not prospective forecasts.
+Neither direction establishes a causal relationship.

@@ -16,7 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from feedback import TASKS, check, trials
 
 
-def score(df, task):
+def score(df, task, extra=()):
     df = df.dropna(subset=["stay_next"]).copy()
     y = df.stay_next.to_numpy(int)
     timing = df.trial / 40
@@ -38,7 +38,7 @@ def score(df, task):
         if task == "affective"
         else ["surprise_bits", "update_bits", "p_prior"]
     )
-    models = {"controls": [], **{k: [k] for k in candidates}}
+    models = {"controls": [], **{k: [k] for k in [*candidates, *extra]}}
     if task == "affective":
         models["points_and_expected"] = ["points", "expected"]
     else:
