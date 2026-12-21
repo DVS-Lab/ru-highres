@@ -58,3 +58,47 @@ Do not compare participants as if they were paired correction conditions.
 
 For synthetic tests of phase handling, link targets and fail-closed behavior:
 `python -m pytest -q test_stage.py`. These tests stub FSL, not its performance.
+
+## Output checks
+
+Run `python verify.py "$PILOT"` after the long-echo run exits. The check is
+pinned to the fMRIPrep 26.0 directory layout. It requires the correct Hz field,
+four linked summaries, GRE resampling provenance in native and T1w spaces,
+matching mask geometry, complete confounds row counts, and fully readable
+time series. It reports field agreement before and after eroding the common
+field mask by one voxel, and run-wise absolute shift percentiles. These are
+diagnostics, not evidence of superior registration. Inspect the mask edges.
+
+## Regional reference comparison
+
+This separate check requires a **reference run with MNI152NLin2009cAsym
+normalization** (not produced by the two-space launcher). Use the fMRIPrep
+derivative root, original work root, and a fresh private output directory.
+The Harvard-Oxford 25% subcortical atlas from
+[TemplateFlow](https://templateflow.s3.amazonaws.com/tpl-MNI152NLin2009cAsym/tpl-MNI152NLin2009cAsym_res-01_atlas-HOSPA_desc-th25_dseg.nii.gz)
+is checked by SHA-256. Do not commit the atlas or rendered comparisons.
+
+```bash
+python compare.py "$DERIVATIVES" "$WORK" "$ATLAS" "$QC" "$SUB"
+cp review.html "$QC/"
+```
+
+Open the copied review.html locally. No web server or external assets are
+required. Keep the HTML beside the four PNG files. The toggle uses the
+actual input and output of unwarp_boldref, with the same N4 correction and
+display window. It is not a separately registered SDC-off pipeline. T1w
+reslicing is checked against the report reference. Atlas labels are mapped
+with nearest-neighbor interpolation to the functional grid. Slices maximize
+atlas area at two levels per region, independent of the correction result.
+Teal outlines are only guides; they are not individual segmentations or
+the final RSA masks. Striatum combines caudate, putamen and accumbens.
+
+Coverage uses the **entire** atlas region mapped to the anatomical grid as
+denominator, not just voxels within the acquired slab. The numerator is
+geometric field of view, brain mask, or intersection of all four brain masks.
+None tests whether the signal is usable. Displacement is absolute Hz times
+readout time times phase-encoding spacing. The exploratory edge score sums
+absolute voxelwise gradient dot products divided by the product of the two
+gradient-array norms in the dilated region within the corrected mask. It is
+not independent of corrected-image registration. Assess local anatomical
+alignment, signal loss and ROI coverage before considering group processing.

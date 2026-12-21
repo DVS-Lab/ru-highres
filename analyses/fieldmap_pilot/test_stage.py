@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import stage
+import verify
 
 
 def image(path, data, meta, slope=1.0, intercept=0.0):
@@ -106,3 +107,31 @@ def test_reject_unverified_inputs(case, failure):
     with pytest.raises(ValueError):
         stage.stage(bids, sub, target)
     assert not target.exists()
+
+
+def test_provenance_matches_the_specific_field(tmp_path):
+    record = tmp_path / "report.rst"
+    record.write_text(
+        "* fieldmap : /work/reg/test_fmapid-greLong_desc-coeff_fieldmaprec.nii.gz\n"
+        "* pe_dir : j-\n* ro_time : 0.0438149\n* out_file : /work/processed.nii.gz\n"
+    )
+    verify.resampling(record, "greLong", 0.0438149)
+    with pytest.raises(ValueError):
+        verify.resampling(record, "gre", 0.0438149)
+    with pytest.raises(ValueError):
+        verify.resampling(record, "greLong", 0.043)
+
+
+def test_series_integrity_including_last_volume(tmp_path):
+    path = tmp_path / "series.nii.gz"
+    data = np.arange(48, dtype="f4").reshape(2, 3, 4, 2)
+    img = nib.Nifti1Image(data, np.eye(4))
+    img.header.set_zooms((1, 1, 1, 2))
+    nib.save(img, path)
+    verify.integrity(path, 2)
+    with pytest.raises(ValueError, match="volume count"):
+        verify.integrity(path, 3)
+    data[..., -1] = np.nan
+    nib.save(img, path)
+    with pytest.raises(ValueError, match="Nonfinite"):
+        verify.integrity(path, 2)

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>GRE correction | Regional QC</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fff;background:#101518;font:15px system-ui,sans-serif}
+main,header{width:min(100%,1160px);margin:auto;padding:0 16px}
+header{padding-block:16px 12px;position:sticky;top:0;z-index:1;background:#101518}
+h1{font-size:21px;margin:0 0 14px}
+nav,label,fieldset{display:flex;align-items:center;gap:8px}
+nav{justify-content:space-between;flex-wrap:wrap}
+select,label{background:#253036;color:white;font:inherit;border:1px solid #526166;padding:8px 12px;border-radius:5px}
+fieldset{border:0;margin:0;padding:0}
+label,select{cursor:pointer}
+label:has(:checked){color:#101518;background:#83e6df}
+input{margin:0;accent-color:#16413f}
+.heads,#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.heads{font-weight:600;color:#b2ccc9;margin-top:14px}
+.frame{overflow:hidden;position:relative;aspect-ratio:604/1374}
+img{display:block;width:312.0861%;height:auto;position:absolute;top:-10.99%;user-select:none}
+#t1{left:-2%}
+#bold{left:-102%}
+body:has(#after:checked) #bold{left:-202%}
+#legend{color:#b2ccc9;margin:10px 0 22px;font-size:14px}
+a{color:#83e6df}
+@media(max-width:650px){body{font-size:14px}main,header{padding-inline:8px}
+#panels,.heads{gap:4px}label{padding:7px}h1{font-size:18px}}
+</style>
+<header>
+  <h1>GRE correction &nbsp; / &nbsp; Hippocampus and striatum</h1>
+  <nav>
+    <select id="run" aria-label="Task and run">
+      <option value="task-affective_run-01">Affective 01</option>
+      <option value="task-affective_run-02">Affective 02</option>
+      <option value="task-informative_run-01">Informative 01</option>
+      <option value="task-informative_run-02">Informative 02</option>
+    </select>
+    <fieldset aria-label="BOLD reference">
+      <label><input type="radio" name="sdc" id="before" checked>Before</label>
+      <label><input type="radio" name="sdc" id="after">After</label>
+    </fieldset>
+    <a id="triptych" href="task-affective_run-01.png" target="_blank" rel="noopener">All three views</a>
+  </nav>
+  <div class="heads"><span>T1w reference</span><span id="condition">Before unwarping</span></div>
+</header>
+<main>
+  <div id="panels">
+    <div class="frame"><img id="t1" alt="T1w reference with regional contours"></div>
+    <div class="frame"><img id="bold" alt="BOLD reference with regional contours"></div>
+  </div>
+  <p id="legend">Teal: Harvard-Oxford atlas guide. Participant left on page left. Anterior up. Same BOLD scale within each run.</p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+function refresh() {
+  const url = byId('run').value + '.png';
+  byId('triptych').href = url;
+  for (const id of ['t1','bold']) byId(id).src = url;
+  byId('condition').textContent = byId('after').checked ? 'After unwarping' : 'Before unwarping';
+}
+document.addEventListener('change', refresh);
+refresh();
+</script>
+</html>
