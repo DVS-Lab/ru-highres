@@ -1,9 +1,10 @@
-# GRE fieldmap pilot
+# GRE fieldmap processing
 
-Experimental, one-participant processing and visual QC for the Rutgers partial-slab
+Single-participant pilots and cohort processing for the Rutgers partial-slab
 reward data. This is separate from the OpenNeuro benchmark. Keep all inputs,
 derivatives, participant labels, manifests, logs, figures and work directories
-outside Git and in restricted storage. These scripts are not a group launcher.
+outside Git and in restricted storage. See [Padded cohort](#padded-cohort)
+for the guarded parallel workflow.
 
 ## Input contract
 
@@ -175,3 +176,58 @@ zero outside the anatomical mask. The pooled denominator counts run-voxels,
 not unique anatomical locations. These metrics depend on segmentation and
 registration and cannot establish functional signal quality. Use
 `python -m pytest -q test_tissue_audit.py` for synthetic checks.
+
+## Padded cohort
+
+Use only the original imaging cohort, without tracking exclusions. No eye
+records are read. This is a study-specific change to **fMRIPrep 26.0.0**;
+report it in addition to the standard boilerplate. Leave the SIF, scanner
+data, original pilots and previous derivatives unchanged.
+
+The executable `padded_bet.sh` is bound read-only as a private command named
+`bet` inside the container and prepended to PATH. All calls except first-pass
+BET in the **post-unwarp** BOLD skull-strip workflow execute the stock BET.
+The adapter requires the observed command signature and 30 slices at 1.8 mm.
+It duplicates each end slice 13 times, runs BET at 0.20 with mask output,
+crops both image and mask back to the 30 acquired slices and restores
+reference geometry before AFNI. No padded samples enter the BOLD time
+series. Registration, resampling, confounds and the final masks are
+recomputed in fresh work directories. Never patch existing derivatives.
+
+Run with the pilot dependencies and environment above. MODELS is the
+archived imaging participant directory, not the behavioral cohort. Use
+absolute paths. Keep BIDS, the private BATCH, and the lab archive separate.
+Use two previously audited participants as FIRST and SECOND, including the
+sub- prefix. Confirm the image, reference transformations and slab inputs
+before launching. Stage a fresh copy of scripts to freeze the job version.
+
+```bash
+umask 077
+mkdir -p "$BATCH"/{scripts,refs,jobs,logs}
+cp *.py *.sh "$BATCH/scripts/"
+cp "$MASKS"/{a_hpc,p_hpc,executive_7sub,limbic_7sub}.nii.gz "$ATLAS" "$BRIDGE" "$BATCH/refs/"
+cd "$BATCH"
+sha256sum scripts/*.py scripts/*.sh "$FMRIPREP_IMAGE" > logs/software.sha256
+python -B scripts/prepare_cohort.py "$BIDS" "$MODELS" "$BATCH"
+python -B -u scripts/cohort.py "$BATCH" "$FIRST" "$SECOND" > logs/cohort.log 2>&1
+```
+
+Use a dedicated detached tmux session for the last command on Linux.
+The queue uses two staggered workers, each with 16 processes, eight
+OpenMP threads and a 30,000 MB scheduling budget (not a hard cap).
+Each start requires at least 36 GiB available memory and 70 GiB free disk.
+Staging checks the expected cohort size and image geometry. Review membership
+and field estimates before launch. The queue refuses existing workspaces.
+The initial pair must pass validation, fMRIPrep, field and volume verification,
+all four in-workflow padding checks, BET/AFNI intersection verification and
+at least 80% common T1w coverage in each study striatal ROI before release.
+This is an operational review gate, not a participant exclusion rule.
+
+Inspect each job's status.json, logs, checks.json, coverage.json and fMRIPrep
+report. Review failures and all flagged regions, including the independent
+accumbens comparator. Common T1w coverage uses the **exported T1w masks**
+intersected across the four runs; common uses native masks projected into
+anatomical space. Compare registration, brain boundaries, signal, confounds
+and coverage with the pilot before group modeling. If the initial gate fails,
+the remaining jobs stay queued. Use a fresh batch after investigating; do
+not overwrite partial outputs or mistake an ended session for success.

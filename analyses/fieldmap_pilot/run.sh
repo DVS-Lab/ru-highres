@@ -22,13 +22,20 @@ bids-validator "$input" --format json --max-rows -1 > logs/validator.json
 jq -e '[.issues.issues[] | select(.severity=="error")] | length == 0' logs/validator.json
 mkdir derivatives work
 export APPTAINER_TMPDIR="$base/tmp"
+extra=()
+if [[ -n ${PADDED_BET:-} ]]; then
+  [[ "$PADDED_BET" = /* && -x "$PADDED_BET" ]]
+  extra+=(--bind "$PADDED_BET:/opt/ru-padding/bet:ro" --env PREPEND_PATH=/opt/ru-padding)
+  sha256sum "$PADDED_BET" > logs/extraction.sha256
+fi
 apptainer run --cleanenv --containall \
+  "${extra[@]}" \
   --bind "$input:/data:ro" --bind "$base/derivatives:/out" --bind "$base/work:/work" \
   --bind "$tf:/templateflow" --bind "$license:/opt/fs_license.txt:ro" \
   --env TEMPLATEFLOW_HOME=/templateflow --env OMP_NUM_THREADS=8 \
   --env OPENBLAS_NUM_THREADS=1 --env MKL_NUM_THREADS=1 \
   --pwd /work "$image" /data /out participant \
   --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
-  --output-spaces func T1w --nprocs 16 --omp-nthreads 8 --mem 40000 \
+  --output-spaces func T1w --nprocs "${RU_NPROCS:-16}" --omp-nthreads 8 --mem "${RU_MEM_MB:-40000}" \
   --random-seed 20261221 --stop-on-first-crash -w /work
 date -u

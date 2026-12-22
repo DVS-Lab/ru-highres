@@ -24,12 +24,14 @@ compares nominal in-plane sampling, not effective resolution after processing.
   and distinctions between the available code and preprint.
 - [Trial-level analyses](analyses/trialwise/README.md): behavioral timing,
   computational models, single-trial estimation and exploratory decoding.
-- [Pupil timing](analyses/pupil/README.md): EyeLink and task log alignment,
-  independent gaze checks and feedback-window coverage.
+- [Paired behavioral checks](analyses/pupil/README.md#paired-task-contrast):
+  task structure and subsequent choice, using the full behavioral cohort.
+  Eye tracking and joint pupil models are separate exploratory work, outside
+  the manuscript analysis. Tracking quality does not determine inclusion.
 - [BIDS reconstruction](analyses/bids_reconstruction/README.md):
   manifest-based conversion and verification for the archived cohort.
-- [Fieldmap pilot](analyses/fieldmap_pilot/README.md): experimental
-  single-participant GRE correction and regional quality checks. Study
+- [Fieldmap processing](analyses/fieldmap_pilot/README.md): single-participant
+  GRE pilots, padded cohort preprocessing and regional quality checks. Study
   data, private configuration and participant-level results stay out of Git.
 - `analyses/openneuro_resolution_benchmark/`: reproducible OpenNeuro analysis
   used to contextualize the study's BOLD spatial resolution for reviewer
