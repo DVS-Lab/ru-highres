@@ -323,3 +323,58 @@ above are also paired; `same_trial_median_r` instead measures agreement
 between estimators for the same trial. Whole-brain estimation is not a
 whole-brain reliability searchlight. Summarize within participant before
 any group inference, accounting for task, ROI, motion and QC holds.
+
+## Visual positive control
+
+The [task display](../../psychtoolbox/CardGameTask.m) presents a centered
+digit (1, 2, 3, 4) or letter (D, K, X, Z) at feedback. Test **displayed
+identity** separately within each task, not the informative subjective
+bins. Use the same Linux and FSL environment as the FEAT comparison.
+Run here after staging the cohort and starting the FEAT supervisor:
+
+```bash
+umask 077
+export BATCH FSLDIR
+mkdir -p "$BATCH/visual-control/logs"
+tmux -L ru-feat new-session -d -s visual \
+  'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 12 python -B -u visual_control.py "$BATCH" --watch >>"$BATCH/visual-control/logs/visual.log" 2>&1'
+```
+
+Omit `--watch` for one pass. The singleton watcher polls every minute
+after each pass until FEAT writes `logs/cohort.exit` or 96 hours elapse.
+The final pass includes completed runs. Check the log for failed items;
+restart to retry them with unchanged inputs. Never reuse previous outputs
+after changing labels, masks, model settings or derivatives.
+
+- **Coverage:** Juelich bilateral V1 + V2 (primary) and Harvard-Oxford
+  occipital pole (secondary, overlapping, not a foveal localizer). Use
+  the FSL 2 mm max-probability maps at 25%, whose label codes are XML
+  indices plus one. Use the same FSL-to-2009c bridge as the study masks.
+  Count the full warped ROI on a grid extended by 12 voxels in each
+  direction. No extension of measured data. `coverage.tsv` records mask
+  counts per run, the four-run intersection and its fraction of the full
+  label, including separate hemispheres for V1 and V2. A successful
+  preprocessing exit permits a coverage check, not decoding eligibility.
+- **Decoding:** require preprocessing QC and two checked FEAT runs of
+  the task. Verify PE index, task run, scan, trial, beta row and onset.
+  Restrict the common anatomical mask to voxels with positive signal
+  means and residual variance in both fits. Convert outcome PEs to
+  percent signal change. Remove each trial's spatial mean. Fit voxel
+  scaling on training trials only. Regress centered one-hot targets on
+  training patterns with ridge penalty equal to feature count. Predict
+  the largest score in the other run and reverse. No feature selection
+  or tuning on held-out data. Require all four identities in both runs.
+- **Readout:** `scores.tsv` gives balanced accuracy (mean recall over
+  four classes) averaged equally over both directions, with nominal
+  chance 0.25. Compare with 999 paired refits shuffling identities
+  within each run and chosen deck. The upper-tail fraction uses a
+  plus-one correction. Shuffles preserve deck counts but not temporal
+  history; use as descriptive checks, not corrected group tests. See
+  per-task `predictions.tsv` for held-out guesses. Cross-run metrics use
+  the displayed labels. The generic slope contrast has no ordinal
+  interpretation for letters and should be ignored.
+
+Coverage does not establish adequate sensitivity. Digit identity is
+inseparable from amount here, and letters can correlate with learned deck
+properties. Neither is an independent visual localizer. Do not select
+participants, regions or models based on observed decoding.
