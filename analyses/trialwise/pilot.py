@@ -54,8 +54,7 @@ def nuisance(path):
     return values, table[FD].to_numpy(), cols
 
 
-def lss(events, times, confounds, signal):
-    """Least squares separate: one target vs all other feedback in this run."""
+def regressors_for_run(events, times, confounds):
     hit = events.outcome.notna()
     fb = events[hit]
     regressors = responses(times, fb.onset, fb.duration)
@@ -63,12 +62,18 @@ def lss(events, times, confounds, signal):
     for group in (fb, events[~hit]):
         if len(group):
             shared.append(responses(times, group.choice_onset, group.choice_duration).sum(axis=1))
+    return regressors, shared
+
+
+def lss(events, times, confounds, signal):
+    """Least squares separate: one target vs all other feedback in this run."""
+    regressors, shared = regressors_for_run(events, times, confounds)
     # Span(target, other) = span(target, total). Project shared terms out once.
     shared.append(regressors.sum(axis=1))
     design = np.column_stack(shared)
     u, s, _ = np.linalg.svd(design, full_matrices=False)
     rank = int((s > s[0] * 1e-10).sum())
-    check(rank + 1 < len(times) and len(fb) > 1, "No residual degrees of freedom")
+    check(rank + 1 < len(times) and regressors.shape[1] > 1, "No residual degrees of freedom")
     u = u[:, :rank]
     residual = regressors - u @ (u.T @ regressors)
     norms = (residual**2).sum(axis=0)
@@ -144,7 +149,7 @@ def common_rois(p, stems, masks, atlas, bridge):
     return ref, regions
 
 
-def fit_run(func, stem, events, ref, mask):
+def run_data(func, stem, ref, mask):
     base = func / (stem + "_space-T1w_desc-preproc_bold")
     meta = json.loads(Path(str(base) + ".json").read_text())
     image = nib.load(str(base) + ".nii.gz")
@@ -162,10 +167,15 @@ def fit_run(func, stem, events, ref, mask):
     signal = image.get_fdata(dtype=np.float32, caching="unchanged")[mask].T.astype(float)
     check(np.isfinite(signal).all() and (signal.mean(axis=0) > 0).all(), "Invalid ROI series")
     signal = 100 * (signal / signal.mean(axis=0) - 1)
+    return times, conf, fd, names, signal
+
+
+def fit_run(func, stem, events, ref, mask):
+    times, conf, fd, names, signal = run_data(func, stem, ref, mask)
     beta, stats = lss(events, times, conf, signal)
     observed = events.dropna(subset=["outcome"]).copy()
     observed["fd"] = [fd[(times >= t) & (times < t + 8)].mean() for t in observed.onset]
-    return beta, observed, dict(stats, confounds=names, start=meta["StartTime"])
+    return beta, observed, dict(stats, confounds=names, start=float(times[0]))
 
 
 def pilot(p, bids, masks, atlas, bridge, out):

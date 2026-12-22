@@ -117,3 +117,80 @@ rules, trial reliability checks, temporal controls, within-person comparisons
 and an explicit multiplicity plan. Scores do not distinguish affect from
 visual cues. Trial-level pupil measures would require synchronized recording,
 blink/gaze, luminance, and missingness checks and are not measures of valence.
+
+## Padded cohort first levels
+
+This is a separate run of the models on the padded preprocessing batch
+(`BATCH`), not a rerun of the pilot decoder. The inputs are the private
+`participants.json`, `refs/` and `jobs/` from the
+[fieldmap workflow](../fieldmap_pilot/README.md). Once all four event files
+per person are staged, freeze the actual scan order from the MATLAB logs
+and check the reconstructed historical labels against the archive:
+
+```bash
+umask 077
+python - "$BATCH" "$PROJECT" "$BEHAVIOR" <<'PY'
+import json, sys
+from pathlib import Path
+import numpy as np
+from feedback import TASKS, check, trials
+sys.path.insert(0, "../pupil")
+from sampling import verify
+
+batch, project, behavior = map(Path, sys.argv[1:])
+orders = {}
+for sub in json.loads((batch / "participants.json").read_text()):
+    orders[sub] = {}
+    for task in TASKS:
+        rows = trials(batch / "jobs" / sub / "pilot/input" / sub, task)
+        old = trials(project / "EVfiles" / sub, task, archive=True)
+        np.testing.assert_allclose(rows.legacy_level, old.legacy_level, equal_nan=True)
+        orders[sub][task] = verify(behavior / sub.removeprefix("sub-"), task, rows)
+    check(sorted(orders[sub].values()) == [1, 2], "Invalid task order")
+root = batch / "first-level"
+root.mkdir(mode=0o700)
+for name in ("logs", "scratch", "results"):
+    (root / name).mkdir()
+(root / "order.json").write_text(json.dumps(orders, indent=2))
+PY
+```
+
+From this directory on Linux, start the queue in a dedicated tmux session:
+
+```bash
+export BATCH
+tmux -L ru-firstlevel new-session -d -s estimates \
+  'umask 077; nice -n 8 python -B -u estimate_queue.py "$BATCH" --workers 2 >>"$BATCH/first-level/logs/queue.log" 2>&1'
+```
+
+Check `first-level/status.json` and per-subject logs. Only completed jobs
+with no automated review flags, successful preprocessing, four padding
+records, four checked 326-volume runs and at least 80% common T1w coverage
+in each of the five QC masks are eligible. This is not visual approval or
+a final motion exclusion rule. The queue waits for available memory and
+disk, follows preprocessing until batch exit or 48 hours, and publishes
+finished directories by rename. Restart the queue with the same inputs to
+resume; inspect review, error or blocked cases separately. Never reuse a
+results directory after changing inputs or model definitions.
+
+Within each private `first-level/results/<subject>/`:
+
+- `grid.npz`: T1w voxel indices, affine, shape, and membership in anterior
+  and posterior hippocampus and dorsal and ventral striatum. All four runs
+  must cover a voxel. The extra accumbens comparator is for QC only.
+- `<task>_conditions.npy`: run by level by voxel (2 by 4 by V). Within
+  each run fit the four feedback regressors jointly: point amounts or
+  historical subjective letter bins, ordered 1 to 4. Save the condition
+  model residuals separately per run (`<task>_<run>_residuals.npy`).
+- `<task>_betas.npy`: answered trial by voxel, LS-S as above.
+  `<task>_events.tsv` has zero-based `beta_row`, within-task run, original
+  trial and actual scan (1-4). Both tasks are within person. The exploratory
+  letter evidence shift (`shift_pp`) is a behavioral annotation only.
+  No eye recordings or eye-based exclusions enter these fits.
+- `qc.json`: voxel counts, run order, motion, nuisance terms, trial counts,
+  ranks and residual degrees of freedom.
+
+Both fits use the pilot's unsmoothed percent-signal OLS and nuisance model.
+These are ROI estimates, not the original FEAT statistics, whole-brain
+maps, RSA similarities or cross-validated MVPA scores. Keep runs separate
+and review motion, level balance and reliability before group analysis.
