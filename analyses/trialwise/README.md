@@ -532,3 +532,66 @@ to the other three pooled across tasks. Inspect joint choice/feedback
 two-second interpolated response bins and joint onset offsets from -6
 to +6 seconds. Periodic events can alias, so never retime or reject a
 run by maximizing fit or by the sign of a coefficient.
+
+## Manuscript checks
+
+See the [scope and estimands](../../docs/reward-questions.md) before
+interpreting any model. For the candidate archived FEAT designs and the
+new participant-space analysis, respectively:
+
+```bash
+umask 077
+export BATCH
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python archived_design.py "$PROJECT" "$PRIVATE/new-archive-audit"
+mkdir -p "$BATCH/regional/logs"
+tmux -L ru-feat new-session -d -s regional \
+  'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 12 python -B -u regional.py "$BATCH" --watch >>"$BATCH/regional/logs/regional.log" 2>&1'
+```
+
+The archive audit reads the two runs of points model 01 and both variants
+of letters model 03. It checks the first four feedback contrasts, referenced
+event durations, log commands, input naming and registration link names.
+It neither runs the old scripts nor certifies the submitted model, actual
+preprocessing history or atlas alignment. Review missing designs, never
+replace them with a different model. The design calculation uses demeaned
+first-level matrices, not the original higher-level Z maps.
+
+The regional watcher polls once a minute after each pass until FEAT cohort
+exit or 96 hours. Single pass: omit `--watch`. Inspect logs and retry
+failed items by restarting on unchanged inputs. Use a fresh output tree
+after changing any inputs. For each QC-cleared participant, require the
+audited Python joint four-level fits for all four runs. Separately compare
+the four checked FEAT/FILM LS-A runs, averaging single trials within level.
+Only pair methods on the intersection of available subjects.
+
+- `rsa.tsv`: each row is one participant, estimator and ROI. All entries
+  use spatial Pearson correlations. Pooling averages level maps across runs
+  before computing six distinct within-task pairs minus 16 between-task
+  pairs. Independent comparisons use the 12 off-diagonal early-by-late
+  within-task pairs minus the mean of both 16-cell between-task blocks
+  (points early vs letters late, letters early vs points late). The mean
+  scan lag is two in both cases; lag distributions differ. `*_across` gives
+  the respective subtracted term. Matching advantage is mean diagonal
+  minus mean off-diagonal within task. Diagonal trend correlates the four
+  matching similarities with ranks 1 through 4. Differences are points
+  minus letters. `interactions.tsv` compares those differences within person.
+- `design.tsv`: condition counts and a design-only benchmark. For each run
+  let W be the first four rows of the full design pseudoinverse. Under
+  independent equal-variance white errors, the pooled coefficient error
+  covariance is proportional to the sum of W W' across runs. Normalize to
+  correlations and average the off-diagonal. This is not an empirical null,
+  a correction to subtract from the data, or a model for FILM Z statistics.
+- `amplitudes.tsv`: direct time-domain OLS feedback fits in each ROI, not
+  the two-stage regression in `continuous.py`. Reconstruct each run from
+  its joint-fit residuals plus its four fitted feedback terms. The omitted
+  fitted nuisance component lies in the span of the same nuisance columns
+  retained in every refit. Verify joint and LS-A projections against saved
+  betas, propagating the float32 residual rounding bound through each fit.
+  Include an unmodulated feedback regressor and one standardized modulator
+  at a time. Adjusted fits also convolve the trial controls described above.
+  Report the isolated one-second fitted peak in percent signal per within-run
+  SD. Weight both runs equally; require two estimates per subject.
+- Summary intervals are descriptive uncorrected 95% t intervals over people,
+  not voxels, trials or matrix cells. Do not use repeated interim summaries
+  for stopping, exclusions or confirmatory claims.

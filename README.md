@@ -18,6 +18,8 @@ compares nominal in-plane sampling, not effective resolution after processing.
 
 ## Repository Layout
 
+- [Manuscript questions](docs/reward-questions.md): relationship to the
+  earlier card-game study and interpretation of the feedback analyses.
 - `psychtoolbox/`: MATLAB/Psychtoolbox task code.
 - `docs/prereg/`: preregistration figures.
 - [Historical RSA](analyses/legacy_rsa/README.md): source notebook, provenance,
