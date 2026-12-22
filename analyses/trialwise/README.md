@@ -865,3 +865,55 @@ tmux -L ru-feat new-session -d -s region-sensitivity \
   eligibility. These summaries do not test for a difference between
   targets or establish group significance. Address dependence and
   multiplicity before inferential use.
+
+## Transfer summaries and group searchlights
+
+Use fresh private outputs. `TEMPLATE` is the existing TemplateFlow
+`tpl-MNI152NLin2009cAsym` folder with the 2 mm T1w and brain mask. These
+commands assume the within-task searchlight directory is
+`$BATCH/regional/search1` and transfer maps are under `$BATCH/cross-task`.
+Run after successful completion of both searchlight queues. To produce a
+separate, explicitly incomplete snapshot, add `--interim` to the first two
+commands. Never treat the snapshot and later cohort as independent samples.
+
+```bash
+umask 077
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python ventral_transfer.py "$BATCH" "$PRIVATE/ventral.tsv"
+python group_searchlight.py "$BATCH" "$TEMPLATE" "$PRIVATE/group" --workers 8
+python plot_searchlights.py "$TEMPLATE" "$PRIVATE/group"
+```
+
+- **Whole ROI:** independently apply the same decoder to the audited
+  Python LS-A OLS fits. Compare with the actual FILM ROI folds, never
+  substituting OLS for missing FILM fits. Summarize each direction and
+  their within-person average, including the paired programmed-minus-shift
+  difference. The columns `low` and `high` are unadjusted 95% participant
+  t intervals. AUC reference is 0.5 for a target and 0 for a difference.
+  Compare the complete cohort with lower-motion and all-regions subsets.
+  An interim matched OLS row uses only participants with available FILM.
+  These exploratory comparisons do not adjust for selecting a region or
+  target after seeing results. The two targets differ in retained variance.
+- **Alignment:** pull each subject's native T1w center values to the 2 mm
+  MNI152NLin2009cAsym grid with the fMRIPrep T1w-to-template transform.
+  Check brain-mask Dice > 0.90 as a gross registration check. Use nearest
+  neighbors to preserve NaNs and avoid smoothing. Use at least 80% of each
+  sample per location, within the template brain. This coverage gate
+  concerns centers, independently of whole-ROI coverage. Map the original
+  ventral ROI with the checked template bridge for display only.
+- **Spatial inference:** use one mean per participant at each center;
+  subtract 0.5 for AUC. Jointly flip the signs of each independent person's
+  full set of maps, preserving missingness and dependence across locations,
+  directions and targets. Use the maximum absolute one-sample t over all
+  tested centers in all eight transfer and five within-task maps on each
+  draw. Use 8,192 unique patterns (or exhaust the two-sided sign space if
+  smaller), including the observed signs. This exploratory family-wise
+  correction assumes joint sign symmetry under the null. It is not a
+  trial-label permutation test. It is separate per sample and does not
+  correct across interim looks, ROI tests or sensitivity analyses.
+- **Outputs:** `available/` and, when different, `lower_motion/` contain
+  count, signed effect, t and family-wise p images, the maximum statistic
+  distribution, a summary table and a three-page figure. Colors show
+  unthresholded effects. The spatial mean of small searchlights whose
+  centers fall inside the ventral ROI is not a model fit to the whole ROI;
+  those spheres can also include voxels outside the mask.

@@ -9,6 +9,23 @@ from sklearn.metrics import roc_auc_score
 import cross_task as ct
 from information_levels import add_frequency
 from transfer_qc import sensitivity
+from ventral_transfer import summarize
+
+
+def test_participant_paired_contrast_and_directions():
+    rng = np.random.default_rng(351)
+    values = rng.normal(size=(7, 2, 2, 2))
+    values[:, :, 0, 0] = values[:, :, 1, 0] + 0.23
+    result = summarize(values, "test", "sample")
+    row = result.query(
+        "train_task == 'both' and information == 'programmed_minus_shift' and metric == 'r'"
+    ).iloc[0]
+    assert row.n == 7 and row.above_reference == 7
+    np.testing.assert_allclose([row["mean"], row.low, row.high], 0.23)
+    auc = result.query(
+        "train_task == 'both' and information == 'programmed' and metric == 'auc'"
+    ).iloc[0]
+    assert auc["mean"] == pytest.approx(values[:, :, 0, 1].mean())
 
 
 def synthetic():
