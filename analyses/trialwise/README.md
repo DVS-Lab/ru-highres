@@ -595,3 +595,63 @@ Only pair methods on the intersection of available subjects.
 - Summary intervals are descriptive uncorrected 95% t intervals over people,
   not voxels, trials or matrix cells. Do not use repeated interim summaries
   for stopping, exclusions or confirmatory claims.
+
+## Replay Figure 3 on archived FEAT outputs
+
+Run the design audit above first. This analysis does **not** use the new
+preprocessing, single-trial estimates, or their QC exclusions. In the
+trialwise environment, add Nilearn 0.10.2; obtain the default 2 mm mask
+from the nltools 0.5.1 wheel without installing its older dependency stack.
+The mask SHA-256 should be
+`3b3e7328fc14c5e31630f822b9a053f8164dd99b98cb339910a149e68ed12368`.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m pip install -r requirements.txt nilearn==0.10.2
+python -m pip download --only-binary=:all: --no-deps nltools==0.5.1 -d "$PRIVATE"
+unzip -j "$PRIVATE"/nltools-0.5.1-*.whl nltools/resources/MNI152_T1_2mm_brain_mask.nii.gz -d "$PRIVATE"
+python archive_bins.py "$PROJECT" "$PRIVATE/bincheck.tsv"
+python archive_maps.py "$PROJECT" "$PRIVATE/MNI152_T1_2mm_brain_mask.nii.gz" "$PRIVATE/maps" --workers 4
+python archive_rsa.py "$PRIVATE/maps" "$PRIVATE/replay" \
+  --checkpoint "$PROJECT/Code/.ipynb_checkpoints/RSA_new-checkpoint.ipynb"
+python plot_archive_rsa.py "$PRIVATE/replay"
+```
+
+- `bincheck.tsv`: match both informative models' design-referenced EVs to
+  feedback onsets and the respective archived quartile tables. Separately
+  compare levels with the programmed deck frequencies and the reconstructed
+  historical subjective levels. Inspect the deck 3, K branch in the archived
+  [objective code](../legacy_rsa/source/Obj_prob_inf.md). Do not silently
+  fix labels in a replay; a corrected analysis requires different estimates.
+- `maps.tsv` and private arrays: require the two corresponding first-level
+  source names in each level-two design. Each person contributes three
+  models x four levels x three Z maps (level two and both first levels).
+  Record file hashes and affines. Reproduce the archived continuous ROI
+  resampling via the background slab, then the default nltools brain grid
+  with Nilearn's NiftiMasker and threshold >= 0.95. Sample Z maps separately
+  with that masker. Header-based resampling does not register individual
+  anatomy to a template. Keep zero-filled areas for the notebook replay;
+  `common` additionally intersects all contributing FEAT masks resampled by
+  nearest neighbor. Inspect voxel counts; intersection does not fix alignment.
+- `participants.tsv`: use both informative variants, without combining them.
+  `level2` uses the eight original Z maps. `pooled` averages the two level-one
+  Z maps per level. Both use six distinct within-task pairs and sixteen
+  across-task pairs. `separate` uses the same first-level inputs but the
+  independent early/late comparisons described above. `all_pairs` changes
+  only the across-task baseline to all four run combinations. The diagonal
+  of the within-task cross-run block is excluded throughout. The estimand
+  is task similarity, not decoding or same-level generalization.
+- `act` / `ict` subtract the shared across-task mean from each within-task
+  mean. `summary.tsv` uses paired participant contrasts including ACT minus
+  ICT and pooled minus separate. Only the explicitly unpaired columns use
+  independent-sample tests, for historical diagnosis. The archived test
+  used the adjusted scores. `striatum.tsv` reconstructs the two-level
+  dorsal/ventral by task repeated-measures tests as squared paired t values.
+  Intervals and p-values are unadjusted; no inference treats map pairs as
+  independent observations.
+- The optional checkpoint argument validates all four historical task
+  comparisons and the two saved vectors per ROI (ACT within and ICT minus
+  across) against the non-`_subj` replay at absolute tolerance 1e-10. It reads
+  the specific private checkpoint as data, never executes it. The public
+  notebook does not contain those outputs. Keep all outputs private.
