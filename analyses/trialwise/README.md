@@ -703,3 +703,61 @@ python -u simulate_rsa.py "$PRIVATE/noise" "$PRIVATE/maps" "$PRIVATE/null" \
 - Interrupted work may resume on unchanged inputs and code only: completed
   participant files are reused. Do not run two copies writing the same stage.
   Check exit codes and error logs, not only the number of files.
+
+## Informative levels and exploratory searchlights
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python information_levels.py "$PROJECT" "$PRIVATE/levels"
+python -u searchlight.py "$BATCH" "$PRIVATE/search" --workers 3 --watch
+```
+
+The level audit uses the historical imaging cohort, both informative runs
+in order, excluding missed feedback. It does not require any pupil data or
+choose a label from the imaging results. `trials.tsv` contains chronological
+model quantities, `counts.tsv` reports per-run counts and means for the
+two binning schemes, and `correlations.tsv` summarizes within-run Spearman
+correlations averaged over runs per person. Keep these targets distinct:
+
+- `programmed`: frequency of the observed letter given the chosen deck
+  (10-40%, checked against CardGameTask.m). The original EV table can
+  disagree; use the reconstructed deck and letter, not that table.
+- `legacy_level`: the historical subjective count bin. It incorporates
+  within-run ranking and is not a prospective estimate of surprise.
+- `surprise_bits`: negative log2 of the predictive probability before the
+  draw. `update_bits` is a posterior-to-prior distribution divergence.
+- `shift_pp`: unsigned mean change in the model's probabilities for the
+  twelve bonus comparisons. `change_pp` is a signed change in modeled
+  optimal-choice accuracy, not observed bonus performance. Do not
+  interpret a large update as necessarily beneficial. See bonus model above.
+
+Searchlights are computed separately by task as soon as two checked FEAT
+runs and participant QC are available. Re-run with identical settings to
+retry missing outputs; omit `--watch` for one pass. The watcher exits after
+the FEAT cohort exit marker or 96 hours and reports failures. Use a fresh
+directory after any model or data change.
+
+- Use percent-signal trial PEs, unsmoothed, in participant T1 space. Centers
+  must be fitted in both runs and retain at least half a 4 mm sphere in
+  physical coordinates. No extrapolation beyond the acquisition. Subtract
+  each trial's spatial mean inside the sphere. Fit voxel means and SDs on
+  the training run only. Use fixed ridge regression (penalty = number of
+  supported voxels), not within-run classification or tuning on test data.
+- Predict points for ACT; for ICT, separately predict programmed frequency,
+  surprise, bonus belief shift and the shift conditional on both frequency
+  and surprise. Remove trial index, squared index, RT, deck, prior deck
+  exposure and FD from the training target. ICT also adjusts for log(1 +
+  exposure) and letter identity. For evaluation, partial out the held-out
+  nuisance design from predictions and targets within that run. No test
+  labels enter model fitting. Inspect both folds and `audit.json` for how
+  much target variation survives adjustment. Low residual variation limits
+  sensitivity. Points remain inseparable from numeral identity.
+- `neighbors.nii.gz` counts supported voxels. The `*_test1_r`, `*_test2_r`
+  and `*_mean_r` images contain signed held-out correlations and their
+  arithmetic mean; untested centers are NaN. The target called
+  `unique_shift_pp` is a conditional regression diagnostic, not proof of
+  a unique neural process. These are exploratory individual maps. Do not
+  select ROIs from peaks or interpret them as significant. Group inference
+  requires separate alignment, a coverage rule, and multiple-testing
+  control across locations and hypotheses.
