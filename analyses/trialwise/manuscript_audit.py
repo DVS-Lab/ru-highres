@@ -137,6 +137,54 @@ def revised_run(batch, sub, task, i, events, raw):
     )
 
 
+def cohort_flow(project, motion):
+    """Describe availability by exact ID. Neither omissions nor flags imply reasons."""
+    bids = project / "bids"
+    derivatives = project / "derivatives/fmriprep"
+    imaging = {d.name for d in bids.glob("sub-*") if d.is_dir()}
+    behavior = {d.parent.name for d in (project / "EVfiles").glob("sub-*/quartile_subj_run1.tsv")}
+    retained = set(motion.subject)
+    peak = motion.groupby("subject").frames_over_half_mm.max()
+    check(retained <= (imaging & behavior), "Unlinked modeled participant")
+    rows = []
+    for sub in sorted(imaging | behavior):
+        stem = f"{sub}_task-{{}}_run-"
+        runs = [(task, i) for task in TASKS for i in (1, 2)]
+        images = [
+            bids / sub / "func" / (stem.format(task) + f"{i:02}_bold.nii.gz") for task, i in runs
+        ]
+        files = [
+            derivatives / sub / "func" / (stem.format(task) + f"{i}_desc-confounds_regressors.tsv")
+            for task, i in runs
+        ]
+        complete = all(p.is_file() for p in images + files)
+        fd = np.nan
+        if complete:
+            # Equal weight per run; exclude the undefined first FD, not a zero fill.
+            fd = np.mean([pd.read_csv(p, sep="\t", usecols=[FD])[FD].mean() for p in files])
+            check(np.isfinite(fd), "Missing run mean FD")
+        rows.append(
+            dict(
+                subject=sub,
+                imaging_folder=sub in imaging,
+                behavior_table=sub in behavior,
+                archived_bold=sum(p.is_file() for p in images),
+                archived_confounds=sum(p.is_file() for p in files),
+                complete=complete,
+                modeled=sub in retained,
+                mean_fd=fd,
+                revised_motion_flag=peak[sub] / 326 > 0.20 if sub in retained else pd.NA,
+            )
+        )
+    frame = pd.DataFrame(rows)
+    q1, q3 = frame.mean_fd.quantile([0.25, 0.75])
+    fence = q3 + 1.5 * (q3 - q1)
+    frame["illustrative_fd_flag"] = (frame.mean_fd > fence).where(frame.complete, pd.NA)
+    print("Illustrative upper FD fence:", fence)
+    print(frame.value_counts(["imaging_folder", "behavior_table", "complete", "modeled"]))
+    return frame
+
+
 def audit(project, behavior, batch, out):
     subjects = json.loads((batch / "participants.json").read_text())
     check(
@@ -173,7 +221,9 @@ def audit(project, behavior, batch, out):
         "Reference choice-file count differs from delivered feedback:",
         (frame.old_choices != frame.feedback).sum(),
     )
+    flow = cohort_flow(project, frame)
     save_table(out, frame)
+    save_table(out.with_name(out.stem + "_cohort.tsv"), flow)
 
 
 if __name__ == "__main__":

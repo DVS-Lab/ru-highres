@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from scipy.stats import ttest_rel
 
-from manuscript_audit import centered, check_events, historical
+from manuscript_audit import centered, check_events, cohort_flow, historical
 from manuscript_stats import combine, contrast_rows, holm, REGIONS
 
 
@@ -82,3 +82,28 @@ def test_choice_confirmation_and_miss():
     trials.loc[0, "choice_duration"] = 0.6
     with pytest.raises(AssertionError):
         check_events(trials, log)
+
+
+def test_availability_keeps_unmatched_ids_and_missing_qc(tmp_path):
+    for name in ("sub-example", "sub-letters"):
+        events = tmp_path / "EVfiles" / name
+        events.mkdir(parents=True)
+        (events / "quartile_subj_run1.tsv").touch()
+    (tmp_path / "bids/sub-only").mkdir(parents=True)
+    raw = tmp_path / "bids/sub-example/func"
+    derived = tmp_path / "derivatives/fmriprep/sub-example/func"
+    for d in (raw, derived):
+        d.mkdir(parents=True)
+    for task in ("affective", "informative"):
+        for i in (1, 2):
+            stem = f"sub-example_task-{task}_run-"
+            (raw / f"{stem}{i:02}_bold.nii.gz").touch()
+            path = derived / f"{stem}{i}_desc-confounds_regressors.tsv"
+            path.write_text(f"framewise_displacement\nn/a\n{i / 10}\n")
+    motion = pd.DataFrame(dict(subject=["sub-example"], frames_over_half_mm=[66]))
+    flow = cohort_flow(tmp_path, motion).set_index("subject")
+    assert len(flow) == 3 and flow.complete.sum() == 1
+    assert flow.loc["sub-example", "mean_fd"] == pytest.approx(0.15)
+    assert flow.loc["sub-example", "revised_motion_flag"]
+    assert not flow.loc["sub-letters", "imaging_folder"]
+    assert pd.isna(flow.loc["sub-only", "illustrative_fd_flag"])

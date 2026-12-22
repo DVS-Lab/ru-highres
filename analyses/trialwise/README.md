@@ -990,8 +990,11 @@ requiring any eye recordings. All figures, tables and inputs stay private.
   Inspect the actual FILM commands, trial counts, choice timing in the
   original logs, outliers and residual degrees of freedom. Historical EV
   files are the currently available copies, not guaranteed immutable inputs.
-  This does not reconstruct the recruitment exclusions or validate archived
-  image registration.
+  The companion cohort table uses the union of archived imaging and
+  behavioral IDs. An illustrative upper fence on equal-run mean FD uses
+  complete four-run records only. Neither an unmatched ID nor a high FD
+  flag establishes an exclusion reason. Do not infer registration from
+  matching header geometry.
 - Figures 1-2: show the counterbalanced design, programmed decks and
   paired task/choice checks. The imaging group is a subset. Forecast
   gain describes environmental structure, not learning or pleasure.
