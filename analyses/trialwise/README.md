@@ -655,3 +655,51 @@ python plot_archive_rsa.py "$PRIVATE/replay"
   across) against the non-`_subj` replay at absolute tolerance 1e-10. It reads
   the specific private checkpoint as data, never executes it. The public
   notebook does not contain those outputs. Keep all outputs private.
+
+## Noise-only replay of Figure 3
+
+Use the archived inputs, Nilearn version and mask above; the private
+`maps` directory must be from the same unchanged archive. The two steps can
+run sequentially or concurrently. In separate detached sessions, use the same
+absolute paths, one BLAS / OpenMP thread per worker, and a fresh private
+directory for each analysis. Example (after activating the environment):
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -u archive_noise.py "$PROJECT" "$PRIVATE/maps" \
+  "$PRIVATE/MNI152_T1_2mm_brain_mask.nii.gz" "$PRIVATE/noise" --workers 3
+python -u simulate_rsa.py "$PRIVATE/noise" "$PRIVATE/maps" "$PRIVATE/null" \
+  --seed 74921 --draws 2000 --workers 6 --wait-minutes 360
+```
+
+- Historical ACT 01 and non-subjective ICT 03, two runs each, not the
+  reprocessed data. Read each design's BOLD input, logged scalar, VEST
+  matrix and contrasts. Demean and refit all columns without whitening to
+  reconstruct the missing residual series. Fix the noise scale to FEAT's
+  saved voxel SD, standardize the four contrast rows, compare with the
+  stored t statistics and check interpolated patterns against the historical
+  Z maps. Keep the notebook ROIs including unsupported voxels for this
+  diagnostic. See `audit.tsv` for reconstruction errors and design hashes.
+- Draw an independent random phase per positive frequency, run and participant
+  (real sign at Nyquist), shared across voxels. This preserves residual power
+  spectra and spatial cross-spectra, including circular autocovariance.
+  Apply the same design contrast rows, with no fitted signal added. Rotating
+  those rows by the inverse phase is equivalent to rotating every voxel's
+  residual time course first. Tests compare the two explicitly.
+- Contrast pooled versus separate runs using identical fixed-scale first-level
+  estimates for observed and simulated data. This is not a level-two FEAT
+  simulation, re-estimation of each draw's variance, or a test of the new
+  FILM estimates. No one is excluded by the new preprocessing gates here.
+- Only publish a cohort summary when every participant is present. The
+  first row along axis zero of each array is observed; subsequent rows are
+  the draws. Other axes and seed are in `config.json`. `summary.tsv` gives
+  empirical 2.5th and 97.5th percentiles of simulated cohort means and the
+  percentile of the observation, **not** a confidence interval or calibrated
+  p-value. The simulation assumes circular stationarity, breaks the timing of
+  motion spikes and task-locked variance, and conditions on fitted residuals
+  which can retain unmodeled signals. It can demonstrate a source of apparent
+  similarity, not partition causes or establish absence of a neural effect.
+- Interrupted work may resume on unchanged inputs and code only: completed
+  participant files are reused. Do not run two copies writing the same stage.
+  Check exit codes and error logs, not only the number of files.
