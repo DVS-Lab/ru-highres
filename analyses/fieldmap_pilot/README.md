@@ -231,3 +231,30 @@ anatomical space. Compare registration, brain boundaries, signal, confounds
 and coverage with the pilot before group modeling. If the initial gate fails,
 the remaining jobs stay queued. Use a fresh batch after investigating; do
 not overwrite partial outputs or mistake an ended session for success.
+
+### Optional third slot
+
+On a Linux host with sufficient headroom, after both initial cases pass and
+the main queue releases the rest, start one extra process in a separate
+detached session using the same environment. Both launch paths must already
+use the lock-aware version of run.sh. Keep the marker for the full batch.
+
+```bash
+cd "$BATCH"
+touch logs/enable-prefetch
+python -B -u scripts/prefetch.py "$BATCH" "$FIRST" "$SECOND" > logs/prefetch.log 2>&1
+```
+
+The optional process takes unstarted cases from the back, leaving the next
+two for the original queue. It uses the same fMRIPrep settings and resource
+checks, also waiting when one-minute load exceeds 32. A singleton lock limits
+this to one additional worker. A per-job flock serializes processing and
+handoff. Only a marked success with matching label, exit code, extraction
+checksum and output directories can skip the processing step. Integrity
+and coverage still run in the original queue. This worker stops on failure.
+
+The main queue owns status.json. A queued case with logs/pilot.log but no
+logs/pilot.exit is preprocessing ahead of the main queue. A logs/prefetched
+marker and zero pilot exit mean preprocessing finished, **not** QC. Only
+the main queue can mark a participant complete. Keep individual log files
+and check the overall exit status for both sessions.

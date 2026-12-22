@@ -14,6 +14,20 @@ input="$base/pilot/input"
 participants=("$input"/sub-*)
 [[ ${#participants[@]} == 1 && "${participants[0]}" == "$input/sub-$label" ]]
 mkdir -p logs tmp
+# An optional third worker can finish preprocessing ahead of the QC queue.
+# Lock both entry points, and only reuse a successful, explicitly marked run.
+if [[ -n ${PADDED_BET:-} && -f "$base/../../logs/enable-prefetch" ]]; then
+  exec 9>"logs/preprocess.lock"
+  flock -x 9
+  if [[ ${RU_PREFETCH:-0} == 1 ]]; then
+    [[ $(jq -r .step status.json) == queued ]] || exit 0
+  elif [[ -f logs/prefetched ]]; then
+    [[ $(cat logs/pilot.exit) == 0 && $(cat logs/prefetched) == "$label" ]]
+    sha256sum -c logs/extraction.sha256
+    [[ -d derivatives/sub-$label && -d work/padding-audit ]]
+    exit 0
+  fi
+fi
 [[ ! -e logs/pilot.log && ! -e derivatives && ! -e work ]]
 exec >logs/pilot.log 2>&1
 trap 'echo "$?" > logs/pilot.exit' EXIT
@@ -39,3 +53,6 @@ apptainer run --cleanenv --containall \
   --output-spaces func T1w --nprocs "${RU_NPROCS:-16}" --omp-nthreads 8 --mem "${RU_MEM_MB:-40000}" \
   --random-seed 20261221 --stop-on-first-crash -w /work
 date -u
+if [[ ${RU_PREFETCH:-0} == 1 ]]; then
+  printf '%s\n' "$label" > logs/prefetched
+fi
