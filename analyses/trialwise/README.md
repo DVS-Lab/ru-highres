@@ -917,3 +917,44 @@ python plot_searchlights.py "$TEMPLATE" "$PRIVATE/group"
   unthresholded effects. The spatial mean of small searchlights whose
   centers fall inside the ventral ROI is not a model fit to the whole ROI;
   those spheres can also include voxels outside the mask.
+
+## Ventral transfer diagnostics
+
+Use the existing first-level audits and the four checked FEAT runs per
+participant. This watcher can start after the Python fits are complete.
+It polls the FEAT queue every 30 seconds, independently of the searchlight
+queue. Use a fresh private directory. Omit `--watch` for a snapshot.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -u ventral_diagnostics.py "$BATCH" "$PRIVATE/ventral-diagnostics" --watch
+```
+
+- `runs.tsv`: fraction of each informative target's centered sum of squares
+  retained after nuisance regression, plus raw, adjusted and binary target
+  correlations. These are properties of the same behavioral rows for
+  both estimators. The adjusted target is normalized before ridge fitting;
+  a smaller retained fraction does not mechanically rescale Pearson r.
+- `participants.tsv`: use the original ventral mask, trial order, training
+  procedure and task order. `slope_r` is the spatial correlation across
+  informative runs of voxel slopes for the continuous target.
+  `binary_map_r` uses high-minus-low maps. `within_r` and `within_auc`
+  train on one informative run and test on the other, averaging the two
+  directions. Transfer scores average the four run pairs and both task
+  directions within participant. Binary labels were never residualized.
+- `summary.tsv`: separate OLS and FILM means for available and lower-motion
+  participants. The difference is programmed predictability minus belief
+  shift, paired by participant with unadjusted 95% t intervals. Check
+  sample sizes while FEAT is running. A watch ending with missing FILM
+  cases reports an error; it never fills in OLS scores for them.
+
+Compare the standard continuous decoder with two informative-task changes,
+keeping the points model fixed. First omit linear and quadratic trial
+position and both exposure terms, retaining deck, letter, RT and motion.
+This restores variation but can admit time effects. Second, separately
+condition each target on the other in addition to the standard controls,
+using the run-specific projector for training and held-out scoring.
+These are sensitivity checks, not new eligibility criteria or independent
+replications. Weak repeatability limits both targets; it is not evidence
+that reliabilities are equal or that a neural process is absent.
