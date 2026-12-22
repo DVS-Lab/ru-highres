@@ -49,6 +49,12 @@ def test_joint_levels_with_miss_and_confounds(tmp_path):
     args = events, times, conf, ["a", "b"], signal
     fits, audit = audit_run(*args, saved, beta, tmp_path / "run")
     np.testing.assert_allclose(fits["lsa"], target, atol=1e-9)
+    np.testing.assert_allclose(
+        np.load(tmp_path / "run_lsa_betas.npy"), np.delete(target[labels - 1], 2, axis=0), atol=1e-9
+    )
+    diag = pd.read_csv(tmp_path / "run_diagnostics.tsv", sep="\t")
+    assert diag.trial.iloc[2] == 4 and diag.gap_s.iloc[2] == 34
+    assert (diag.lsa_vif >= diag.lss_vif - 1e-9).all()
     assert audit["max_abs_error"] < 1e-9
     assert audit["lsa_columns"] - audit["lss_columns"] == 13
     x = pd.read_csv(tmp_path / "run_lss.tsv", sep="\t")

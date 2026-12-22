@@ -82,6 +82,19 @@ def audit_run(events, times, conf, names, signal, saved, joint, prefix):
     inv = np.linalg.pinv(all_x, rcond=1e-10)[: len(obs)]
     np.testing.assert_allclose(inv @ all_x, np.eye(len(obs), all_x.shape[1]), atol=1e-7)
     check(np.linalg.matrix_rank(all_x) < len(times), "No LS-A residual degrees of freedom")
+    lsa = inv @ signal
+    check(np.isfinite(lsa).all(), "Invalid LS-A coefficients")
+    np.save(f"{prefix}_lsa_betas.npy", lsa, allow_pickle=False)
+    ss = ((outcomes - outcomes.mean(axis=0)) ** 2).sum(axis=0)
+    pd.DataFrame(
+        dict(
+            trial=obs.trial.to_numpy(),
+            onset=obs.onset.to_numpy(),
+            gap_s=obs.onset.diff().to_numpy(),
+            lsa_vif=ss * (inv**2).sum(axis=1),
+            lss_vif=vifs,
+        )
+    ).to_csv(f"{prefix}_diagnostics.tsv", sep="\t", index=False, na_rep="n/a")
     pd.DataFrame(all_x, columns=[f"outcome_{i}" for i in obs.trial] + list(terms)).to_csv(
         f"{prefix}_lsa.tsv", sep="\t", index=False
     )
@@ -100,7 +113,7 @@ def audit_run(events, times, conf, names, signal, saved, joint, prefix):
     return dict(
         joint=joint,
         lss=code.T @ saved / code.sum(axis=0)[:, None],
-        lsa=code.T @ (inv @ signal) / code.sum(axis=0)[:, None],
+        lsa=code.T @ lsa / code.sum(axis=0)[:, None],
     ), summary
 
 

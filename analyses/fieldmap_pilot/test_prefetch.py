@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from opportunistic import candidate, room
 from prefetch import pending, ready
 
 
@@ -33,8 +34,22 @@ def test_gate_and_tail(tmp_path):
     for label in reversed(labels[4:]):
         chosen = pending(tmp_path, labels)
         assert chosen.name == label
+        extra = candidate(tmp_path, labels)
+        if label == labels[4]:
+            assert extra is None
+        else:
+            assert extra.name == labels[labels.index(label) - 1]
         (chosen / "logs/pilot.log").touch()
     assert pending(tmp_path, labels) is None
+
+
+def test_opportunistic_admission():
+    good = dict(available=48, swap_free=3, swap_out=10, load=25, pressure=0.2)
+    assert room([good] * 3, 200)
+    assert not room([good] * 2, 200)
+    assert not room([good] * 3, 159)
+    for key, value in dict(available=45, swap_free=1, swap_out=11, load=32, pressure=1).items():
+        assert not room([good, good, {**good, key: value}], 200)
 
 
 @pytest.mark.skipif(not shutil.which("flock"), reason="Linux queue uses flock")

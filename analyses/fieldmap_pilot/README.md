@@ -258,3 +258,19 @@ logs/pilot.exit is preprocessing ahead of the main queue. A logs/prefetched
 marker and zero pilot exit mean preprocessing finished, **not** QC. Only
 the main queue can mark a participant complete. Keep individual log files
 and check the overall exit status for both sessions.
+
+### Opportunistic fourth slot
+
+For a dedicated Linux host with 48 logical CPUs and 128 GiB RAM, optionally
+run `python -B -u scripts/opportunistic.py "$BATCH" "$FIRST" "$SECOND"`
+in a separate detached session under the same lock-enabled setup. This
+worker takes the penultimate unstarted job, leaving the primary pair and
+third slot their usual choices. It uses nice 12, eight processes and
+20,000 MB scheduling memory. Total requested parallelism can exceed
+the logical CPU count during bursts; these are not hard resource limits.
+
+Require three samples one minute apart with at least 46 GiB available,
+2 GiB swap free, no new swap-out between samples, one-minute load below
+30, memory PSI some avg60 below 0.5 percent, and 160 GiB free disk at
+launch. The guard controls admission only and never interrupts running
+jobs. Hold messages are expected. This slot leaves QC to the main queue.

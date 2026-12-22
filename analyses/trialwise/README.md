@@ -229,7 +229,13 @@ b_i is retained per fit. The audit checks each saved voxel coefficient
 against explicit target-versus-others OLS and also checks the four-level
 joint fit. The LS-A sensitivity fit replaces both feedback columns with
 one column per answered trial in one GLM; other columns stay fixed.
-LS-A trial estimates are not substituted for the saved LS-S estimates.
+LS-A estimates are saved separately as `<task>_<run>_lsa_betas.npy`
+(rows of the corresponding task event TSV filtered to that run, columns in
+the original grid order). The original LS-S arrays are unchanged.
+Per-run `*_diagnostics.tsv` records trial, onset, interval since the
+previous answered outcome and both target variance inflation factors
+(centered target sum of squares times squared OLS weight norm). These
+measure design collinearity under OLS, not autocorrelation or reliability.
 For every run, inspect `*_lss.tsv` (first answered target), `*_lsa.tsv`
 (all targets), `*_timing.tsv` and `audit.json` for column counts, first
 sample time, maximum LS-S target VIF and maximum absolute beta discrepancy.
