@@ -258,3 +258,68 @@ voxels are spatially dependent. Scores are descriptive, not independent
 observations, subject exclusion criteria or model-selection thresholds.
 Subjective bins may change meaning across runs. This does not measure
 single-trial test-retest reliability or validate continuous information scores.
+
+## Whole-brain FEAT comparison
+
+`feat_lsa.py` runs FSL FEAT's first-level **statistics stage** only
+(tested with FSL 6.0.7.17). It needs the completed padded batch, LS-A
+design audit and saved Python LS-A betas above. Set `FSLDIR` and source
+the FSL environment. Run here on Linux with the same Python requirements
+and absolute private paths without spaces. Use a fresh output root:
+
+```bash
+umask 077
+mkdir -p "$BATCH/feat-lsa/logs"
+export BATCH FIRST SECOND FSLDIR
+tmux -L ru-feat new-session -d -s cohort \
+  'umask 077; . "$FSLDIR/etc/fslconf/fsl.sh"; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 10 python -B -u feat_queue.py "$BATCH" "$FIRST" "$SECOND" --workers 4 >>"$BATCH/feat-lsa/logs/cohort.log" 2>&1'
+```
+
+The two pilot labels must be cohort members. Up to four runs execute in
+parallel, with staggered starts, at least 20 GiB available RAM and over
+140 GiB free disk at admission. Neither pilot scores nor effect sizes
+gate the cohort. Both pilots must finish all four runs and pass technical
+checks. QC review cases are held. The queue waits for audit completion
+until the upstream reliability exit marker or a 72-hour limit. Check
+`status.json` and per-run logs. Rerun with unchanged inputs to reuse
+checked runs; an incomplete directory requires manual investigation.
+Never launch a second queue against the same output tree. For a standalone
+pilot run before starting the queue, use
+`python feat_lsa.py "$BATCH" "$FIRST" affective 1` and wait for completion.
+
+### Specification
+
+- Full unsmoothed T1w BOLD within each exported run mask. Exclude and
+  record nonpositive-mean voxels in `nonpositive.nii.gz`; stop on any
+  affected comparison voxel, nonfinite signal or loss of 1% or more.
+  No additional motion correction, resampling, smoothing or temporal
+  filtering. The file named `filtered_func_data` is the masked FEAT input.
+- The sampled LS-A columns are those of the Python audit, including
+  RT-duration decisions, misses when present, confounds and cosine drift.
+  No separate anticipation term. Demean the columns, omit the intercept
+  for FILM and standardize **only** non-outcome columns. Refit OLS on
+  matched voxels to check agreement with the saved Python estimates.
+- `design.mat` and `design.con` are authoritative VEST files.
+  `design.fsf` controls the stats stage, not design generation. Do not run
+  `feat_model` or the full pipeline on this control file. The command is
+  `feat design.fsf -D "$RUN_DIR" -I 1 -stats`. Check `logs/feat3_stats`
+  for FILM prewhitening. Its spatial smoothing of autocorrelation
+  estimates is distinct from smoothing the BOLD data.
+- Each `<subject>/<task>_<run>.feat/trials.tsv` links answered trials to
+  one-based `stats/peN`, unit-contrast `copeN` and `varcopeN` maps in
+  scanner signal units (squared for variances). Remaining PEs are nuisance
+  terms. Check grid, residual variance coverage, all comparison voxels,
+  finite PEs, positive trial variances and ROI COPE agreement before
+  writing `checked.json`. `roi_psc.npy` uses 100 times PE divided by
+  the run voxel mean, with the original common voxel indexing.
+
+### Paired outputs
+
+Each two-run task yields four matched ROI rows in `feat-lsa/paired.tsv`
+and the participant's `paired.tsv`. Compare `film_centered_r` with
+`ols_centered_r` and their paired difference (FILM minus Python LS-A).
+Use the same four level labels and voxel sets. The other cross-run metrics
+above are also paired; `same_trial_median_r` instead measures agreement
+between estimators for the same trial. Whole-brain estimation is not a
+whole-brain reliability searchlight. Summarize within participant before
+any group inference, accounting for task, ROI, motion and QC holds.
