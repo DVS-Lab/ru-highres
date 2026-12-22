@@ -425,3 +425,100 @@ when it terminates to trigger a final pass; otherwise polling stops at
   including the observed one. Six dependent pairs, possible deck and
   amount confounding, and an approximate renderer limit interpretation.
   Missing identities prevent geometry but not amplitude estimation.
+
+## Continuous models
+
+These exploratory analyses use no pupil measures. Run in the trialwise
+environment with the original behavioral logs, archive and padded batch
+defined above. Use a fresh private destination for each version.
+
+```bash
+umask 077
+export BATCH
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python bonus_value.py "$PROJECT" "$BEHAVIOR" "$PRIVATE/choicechecks.json"
+mkdir -p "$BATCH/continuous/logs"
+tmux -L ru-feat new-session -d -s continuous \
+  'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 12 python -B -u continuous.py "$BATCH" --watch >>"$BATCH/continuous/logs/continuous.log" 2>&1'
+```
+
+**Behavior.** Start each deck with one count per symbol, update only
+answered trials, carry history across same-task runs and keep tasks
+separate. For each of the twelve letter/deck pairs in BonusTask.m, let p
+be the posterior probability the first deck has a higher letter probability.
+Average max(p,1-p) over questions to get model-expected accuracy A. Scores
+below are in percentage points, not probabilities of earning the bonus.
+
+- `evsi_pp`: before seeing feedback, compute 100 times the change in A
+  for each possible draw and average using the deck's predictive probabilities.
+  This is one-step expected value of sample information, not a plan over
+  all remaining draws. It can be zero even when beliefs change.
+- `change_pp`: signed change in model-expected accuracy after this draw.
+  This is a change in confidence, not observed improvement.
+- `shift_pp`: mean absolute change in the twelve probabilities. Compare
+  separately with predictive surprise and the Dirichlet KL update.
+
+For the 21-person behavioral set, compare held-out next-stay log losses
+as above. Separately predict the current deck from all three alternatives
+using the [sampling model](../pupil/sampling.py) and prospective EVSI.
+Compare to controls plus entropy; positive gain means better held-out
+prediction, not necessarily preference for higher EVSI. The history
+sensitivity adds deck choices at lags 2-5 within run, exposure indicators
+(10+ pooled) and within-run counts. Compare gains within participant
+against the same calculation treating digits as nominal symbols, a
+negative control without an actual digit bonus test. The points model
+also includes expected points. Intervals are descriptive paired t
+intervals, not corrected inference on independent validation data.
+
+**Imaging.** `continuous.py` polls every minute after a pass, stopping
+after a final pass at FEAT cohort exit or 96 hours. Omit `--watch` for a
+single pass. Check logs for failures; restart to retry failed items.
+Each task requires a QC-passed job and audited first level. FILM requires
+both checked runs. Confirm the interleaved scan order and align event,
+trial and PE rows. Publish per-task predictors and scores atomically.
+
+1. Feedback: use unsmoothed ROI trial estimates from Python LS-A or the
+   whole-slab FEAT/FILM LS-A. Regress each voxel's coefficients on one
+   within-run standardized predictor and an intercept using OLS. This is
+   a second-stage slope, not a new FILM parametric GLM. Include amount
+   and signed prediction error for points, the three comparison scores
+   for letters, and surprise and KL for both. Feedback EVSI checks
+   carryover of a pre-outcome variable, not the value of the seen letter.
+2. Decision: fit the original ROI time series by OLS. Modulate RT-duration
+   decision boxcars with standardized chosen-deck EVSI or expected points.
+   Keep pooled decisions, individual feedback regressors, misses and the
+   audited nuisance design. No future feedback enters decision weights.
+3. Report unadjusted and adjusted models. Adjust for linear/quadratic trial,
+   RT, exposure and deck; for feedback also include feedback-window FD and
+   symbol indicators except for points and prospective EVSI. Adjusted RPE
+   varies only through expectation conditional on digit. Inspect the
+   fraction of predictor variance remaining after partialling out controls
+   (`retained_1/2`) before interpreting near-collinear estimates.
+4. `scores.tsv` gives the within-person spatial Pearson r of the two slope
+   maps in each of four study ROIs, not single-trial reliability. Constant
+   or non-estimable targets remain undefined. `summary.tsv` takes a median
+   across all four ROIs, then across people with complete maps. Compare
+   methods on matched people, not unpaired cumulative medians. Do not
+   select a model or exclusions by observed correlations.
+
+## Visual run diagnostic
+
+After both tasks have checked visual results, run
+`python visual_diagnostic.py "$BATCH" "$SUB" "$BEHAVIOR" "$PRIVATE/new-diagnostic"`.
+Requires converted series manifests and acquisition sidecars beside the
+batch. Verify original choices and feedback times; compare between-scan
+intervals from scanner acquisition vs MATLAB save timestamp minus logged
+duration (whole-second precision, unknown save latency and clock offset).
+This cannot establish absolute synchronization.
+
+Compare fitted peaks across FILM, LS-A OLS and pooled OLS; the decision
+coefficient uses a one-second equivalent for an RT-duration regressor.
+Inspect halves and leave-one-trial-out means of the original LS-A coefficients,
+motion, DVARS, temporal SNR, nuisance variants and alternative decision
+durations. The no-decision variant is deliberately misspecified. Compare
+V1/V2 and the remaining common slab; adding its mean time series is a
+sensitivity check, not a correction. Map similarity compares each run
+to the other three pooled across tasks. Inspect joint choice/feedback
+two-second interpolated response bins and joint onset offsets from -6
+to +6 seconds. Periodic events can alias, so never retime or reject a
+run by maximizing fit or by the sign of a coefficient.

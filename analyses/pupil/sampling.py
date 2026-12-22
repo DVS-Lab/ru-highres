@@ -28,7 +28,7 @@ def expected_shift(counts):
     return (shifts * probabilities).sum(axis=1)
 
 
-def design(rows, task):
+def design(rows, task, utility=expected_shift):
     counts = np.ones((3, 4), dtype=int)
     features = []
     choices = []
@@ -54,7 +54,7 @@ def design(rows, task):
                     1 / (4 + exposure),
                     value,
                     entropy,
-                    expected_shift(counts),
+                    utility(counts),
                 ]
             )
         )
