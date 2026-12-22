@@ -274,3 +274,27 @@ Require three samples one minute apart with at least 46 GiB available,
 30, memory PSI some avg60 below 0.5 percent, and 160 GiB free disk at
 launch. The guard controls admission only and never interrupts running
 jobs. Hold messages are expected. This slot leaves QC to the main queue.
+
+### Anterior hippocampal slice coverage
+
+After the trialwise order check, use the pilot dependencies plus pandas
+2.2.3 and a new private output directory. This diagnostic does not change
+masks, registrations or QC.
+
+```bash
+python slab_support.py "$BATCH" "$SUB" "$PRIVATE/new-slab-check"
+```
+
+Read the exported masks on the functional T1w grid and map the study ROI
+through the run and volume-specific motion pullbacks. The 30-slice stack
+covers continuous indices [-0.5, 29.5); the j- field correction is in-plane.
+Compare geometric support with the actual resampled signal and the static
+mask. For the last scan, compare the registration with independent rigid
+EPI-to-EPI fits anchored to each earlier scan.
+
+The JSON uses full bilateral ROI counts, a four-mask intersection and
+within-run sampling fractions. The TSV and plot use acquisition order;
+the first FD is displayed as zero and omitted from the mean when missing.
+The slice-center criterion is a geometric diagnostic, not a guarantee of
+interpolation quality or a participant exclusion rule. Separate motion
+and signal-quality checks are still needed.

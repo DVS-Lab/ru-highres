@@ -6,6 +6,7 @@ import pytest
 import SimpleITK as sitk
 
 from roi_audit import breakdown, map_rois, signals
+from slab_support import hmc, support
 from study_panels import slices
 
 
@@ -54,3 +55,23 @@ def test_panel_slices_use_losses_then_area():
     assert slices(roi, mask) == (7, 1)
     with pytest.raises(ValueError, match="two separated"):
         slices(roi[:, :, :3], mask[:, :, :3])
+
+
+def test_slice_support_with_motion_and_oblique_affine(tmp_path):
+    affine = np.array([[2, 0, 0, -8], [0, 2, 0, 0], [0, 0.5, 2, 5], [0, 0, 0, 1]])
+    volume = nib.Nifti1Image(np.zeros((6, 6, 3)), affine)
+    points = np.array([[2, -4, 5], [2, -4, 6], [2, -4, 10]])
+    path = tmp_path / "motion.txt"
+    path.write_text(
+        "".join(
+            f"Parameters: 1 0 0 0 1 0 0 0 1 0 0 {delta}\nFixedParameters: 0 0 0\n"
+            for delta in (0, -2, 1)
+        )
+    )
+    z, inside = support(points, volume, *hmc(path, 3))
+    np.testing.assert_allclose(z, [[-0.5, 0, 2], [-1.5, -1, 1], [0, 0.5, 2.5]])
+    assert inside.tolist() == [[True, True, True], [False, False, True], [True, True, False]]
+    with pytest.raises(ValueError, match="ITK motion"):
+        hmc(path, 4)
+    with pytest.raises(ValueError, match="in-plane"):
+        support(points + 100, volume, *hmc(path, 3))
