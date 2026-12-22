@@ -15,9 +15,9 @@ import pandas as pd
 from scipy.spatial.distance import pdist
 from scipy.stats import rankdata
 
-from estimates import eligibility
+from estimates import eligibility, grid_rois
 from feedback import TASKS, check, trials
-from pilot import SOURCES, responses, run_data
+from pilot import responses, run_data
 
 
 def correlation(x, y):
@@ -163,7 +163,7 @@ def measure(batch, sub, out):
             fits.append(fit)
         for method in fits[0]:
             levels = np.stack([fit[method] for fit in fits])
-            for roi in SOURCES:
+            for roi in grid_rois(grid):
                 vox = grid[roi]
                 check(vox.sum() == qc["common_voxels"][roi], "Mismatched coverage")
                 records.append(

@@ -15,8 +15,9 @@ import traceback
 import numpy as np
 import pandas as pd
 
+from estimates import grid_rois
 from feedback import TASKS, check
-from reliability import metrics, correlation, SOURCES
+from reliability import metrics, correlation
 
 
 def compare(batch, sub, tasks):
@@ -51,7 +52,7 @@ def compare(batch, sub, tasks):
             )
             labels = records.legacy_level.to_numpy()
             runs.append((labels, film, ols))
-        for roi in SOURCES:
+        for roi in grid_rois(grid):
             vox = grid[roi]
             methods = {}
             for i, name in [(1, "film"), (2, "ols")]:
@@ -216,5 +217,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("batch", type=Path)
     p.add_argument("pilots", nargs=2)
-    p.add_argument("--workers", type=int, choices=(1, 2, 3, 4), default=2)
+    p.add_argument("--workers", type=int, choices=range(1, 9), default=2)
     raise SystemExit(follow(**vars(p.parse_args())))

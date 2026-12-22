@@ -163,7 +163,7 @@ tmux -L ru-firstlevel new-session -d -s estimates \
   'umask 077; nice -n 8 python -B -u estimate_queue.py "$BATCH" --workers 2 >>"$BATCH/first-level/logs/queue.log" 2>&1'
 ```
 
-Check `first-level/status.json` and per-subject logs. Only completed jobs
+Check `first-level/status.json` and per-subject logs. By default only completed jobs
 with no automated review flags, successful preprocessing, four padding
 records, four checked 326-volume runs and at least 80% common T1w coverage
 in each of the five QC masks are eligible. This is not visual approval or
@@ -172,6 +172,47 @@ disk, follows preprocessing until batch exit or 48 hours, and publishes
 finished directories by rename. Restart the queue with the same inputs to
 resume; inspect review, error or blocked cases separately. Never reuse a
 results directory after changing inputs or model definitions.
+
+### Optional region-specific release
+
+Use a separate private batch with fresh queue locks, status and exit files.
+Preserve the original job records. Stage the same participant list, order,
+references and job inputs. In each **new** job directory retain the original
+coverage, reviews and run checks. If a supervisor stopped before recording QC,
+require successful processing and repeat both `verify.py` and `padded_qc.py`
+before recording the new completion state. Do not waive technical failures.
+Only reuse previously checked fits for unchanged, fully eligible grids;
+keep all new summaries and queue writes outside the original batch.
+
+After reviewing the coverage-only holds, generate the opt-in manifests
+before starting any analysis queue, in a batch with no old manifests:
+
+```bash
+python - "$BATCH" <<'PY'
+import json, sys
+from pathlib import Path
+from estimates import eligibility, roi_policy
+from feedback import check
+
+root = Path(sys.argv[1])
+for sub in json.loads((root / "participants.json").read_text()):
+    job = root / "jobs" / sub
+    policy = roi_policy(job)
+    with (job / "roi_eligibility.json").open("x") as f:
+        json.dump(policy, f, indent=2, allow_nan=False)
+    check(eligibility(job) == "ready", "Hold for review")
+PY
+```
+
+The inclusion threshold stays at 80% of the anatomical ROI in the
+intersection of all four T1w masks. Reviews must match precisely the failed
+study regions; the extra accumbens QC mask must still pass. The policy is
+recomputed on admission. `grid.npz` lists excluded names and contains no
+membership arrays for them. Analyze each remaining ROI independently.
+Report sample sizes per ROI; a contrast with a missing component is missing,
+not zero. `continuous/roi_summary.tsv` uses available observations per ROI;
+the four-region median in `summary.tsv` still requires all four. Whole-slab
+fits, visual controls and searchlights apply their own voxel-support checks.
 
 Within each private `first-level/results/<subject>/`:
 
@@ -275,8 +316,8 @@ tmux -L ru-feat new-session -d -s cohort \
   'umask 077; . "$FSLDIR/etc/fslconf/fsl.sh"; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 10 python -B -u feat_queue.py "$BATCH" "$FIRST" "$SECOND" --workers 4 >>"$BATCH/feat-lsa/logs/cohort.log" 2>&1'
 ```
 
-The two pilot labels must be cohort members. Up to four runs execute in
-parallel, with staggered starts, at least 20 GiB available RAM and over
+The two pilot labels must be cohort members. Up to eight runs can execute
+in parallel, with staggered starts, at least 20 GiB available RAM and over
 140 GiB free disk at admission. Neither pilot scores nor effect sizes
 gate the cohort. Both pilots must finish all four runs and pass technical
 checks. QC review cases are held. The queue waits for audit completion
@@ -315,7 +356,7 @@ pilot run before starting the queue, use
 
 ### Paired outputs
 
-Each two-run task yields four matched ROI rows in `feat-lsa/paired.tsv`
+Each two-run task yields one row per eligible ROI in `feat-lsa/paired.tsv`
 and the participant's `paired.tsv`. Compare `film_centered_r` with
 `ols_centered_r` and their paired difference (FILM minus Python LS-A).
 Use the same four level labels and voxel sets. The other cross-run metrics

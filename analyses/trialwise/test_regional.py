@@ -5,7 +5,34 @@ import pandas as pd
 import pytest
 
 from archived_design import setting, vest, weights
-from regional import PEAK, contrasts, design_noise, run_model, summarize, validate_projection
+from regional import (
+    PEAK,
+    aggregate,
+    contrasts,
+    design_noise,
+    run_model,
+    summarize,
+    validate_projection,
+)
+
+
+def test_region_specific_pairs(tmp_path):
+    dest = tmp_path / "film"
+    dest.mkdir()
+    pd.DataFrame(
+        dict(
+            subject=["example"] * 3,
+            method=["film"] * 3,
+            roi=["posterior", "dorsal", "ventral"],
+            independent_difference=[1, 2, 3],
+            diagonal_trend_difference=[4, 5, 7],
+        )
+    ).to_csv(dest / "rsa.tsv", sep="\t", index=False)
+    aggregate(tmp_path, [dest])
+    table = pd.read_csv(tmp_path / "interactions.tsv", sep="\t")
+    assert table.ventral_minus_dorsal.tolist() == [1, 2]
+    assert table.anterior_minus_posterior.isna().all()
+    assert table.striatum_minus_hippocampus.isna().all()
 
 
 def test_archived_design_and_noise(tmp_path):

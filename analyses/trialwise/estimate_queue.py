@@ -1,4 +1,4 @@
-"""Follow the padded preprocessing queue, admitting unflagged cases only."""
+"""Follow the padded preprocessing queue, respecting study and ROI-specific gates."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -95,5 +95,5 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("batch", type=Path)
-    parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--workers", type=int, choices=range(1, 6), default=2)
     raise SystemExit(follow(**vars(parser.parse_args())))

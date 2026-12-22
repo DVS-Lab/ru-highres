@@ -12,10 +12,48 @@ import pandas as pd
 import SimpleITK as sitk
 
 from feedback import TASKS, check, trials
-from pilot import common_rois, lss, one, regressors_for_run, run_data
+from pilot import SOURCES, common_rois, lss, one, regressors_for_run, run_data
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pupil"))
 from evidence import score_letters  # noqa: E402
+
+
+def roi_policy(job):
+    """Only coverage reviews can be cleared, and only for independently passing ROIs."""
+    state = json.loads((job / "status.json").read_text())
+    report = json.loads((job / "coverage.json").read_text())
+    coverage = report["common_t1w"]
+    check(
+        state["step"] == "complete"
+        and state["coverage"] == coverage
+        and set(coverage) == {*SOURCES, "accumbens"}
+        and all(0 <= v <= 1 for v in coverage.values()),
+        "Check ROI coverage",
+    )
+    excluded = sorted(k for k, v in coverage.items() if v < 0.8)
+    check(
+        sorted(state["review"]) == sorted(report["review"]) == excluded
+        and set(excluded) < set(SOURCES),
+        "Review is not limited to a subset of study ROIs",
+    )
+    return dict(
+        subject=job.name,
+        threshold=0.8,
+        coverage=coverage,
+        included=[r for r in SOURCES if r not in excluded],
+        excluded=excluded,
+    )
+
+
+def grid_rois(grid):
+    """Old grids must have all regions. New grids explicitly record omissions."""
+    excluded = set(grid["excluded"].tolist()) if "excluded" in grid else set()
+    regions = [r for r in SOURCES if r not in excluded]
+    check(
+        excluded < set(SOURCES) and all((r in grid) == (r in regions) for r in SOURCES),
+        "Unexpected ROI grid",
+    )
+    return regions
 
 
 def eligibility(job):
@@ -25,14 +63,12 @@ def eligibility(job):
     if state["step"] != "complete":
         return "waiting"
     coverage = json.loads((job / "coverage.json").read_text())
-    if state["review"] or coverage["review"]:
+    manifest = job / "roi_eligibility.json"
+    if not manifest.exists() and (state["review"] or coverage["review"]):
         return "review"
-    check(
-        state["coverage"] == coverage["common_t1w"]
-        and len(state["coverage"]) == 5
-        and all(0.8 <= v <= 1 for v in state["coverage"].values()),
-        "Check ROI coverage",
-    )
+    policy = roi_policy(job)
+    if manifest.exists():
+        check(json.loads(manifest.read_text()) == policy, "Stale ROI policy")
     check((job / "logs/pilot.exit").read_text().strip() == "0", "Preprocessing failed")
     runs = json.loads((job / "checks.json").read_text())["runs"]
     expected = {f"task-{task}_run-{run:02}" for task in TASKS for run in (1, 2)}
@@ -70,14 +106,25 @@ def estimate(job, refs, order, out):
     check(set(order) == set(TASKS) and sorted(order.values()) == [1, 2], "Invalid task order")
     subj = job.name
     participant = job / "derivatives" / subj
+    policy = roi_policy(job)
     stems = {(task, run): f"{subj}_task-{task}_run-{run:02}" for task in TASKS for run in (1, 2)}
     ref, regions = common_rois(
-        participant, list(stems.values()), refs, one(refs, "*HOSPA*.nii.gz"), one(refs, "*xfm.h5")
+        participant,
+        list(stems.values()),
+        refs,
+        one(refs, "*HOSPA*.nii.gz"),
+        one(refs, "*xfm.h5"),
+        included=policy["included"],
     )
     union = np.logical_or.reduce(list(regions.values()))
     selected = {k: v[union] for k, v in regions.items()}
     np.savez_compressed(
-        out / "grid.npz", indices=np.argwhere(union), affine=ref.affine, shape=ref.shape, **selected
+        out / "grid.npz",
+        indices=np.argwhere(union),
+        affine=ref.affine,
+        shape=ref.shape,
+        excluded=np.asarray(policy["excluded"], dtype=str),
+        **selected,
     )
     report = dict(common_voxels={k: int(v.sum()) for k, v in selected.items()}, runs={})
     for task in TASKS:

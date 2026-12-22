@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from estimates import conditions, eligibility
+from estimates import conditions, eligibility, grid_rois, roi_policy
 from pilot import lss, responses
 from reliability import audit_run, follow, metrics
 
@@ -93,10 +93,35 @@ def test_qc_gate_requires_all_runs_and_no_flags(tmp_path):
     for k in runs:
         (tmp_path / "work/padding-audit" / k).mkdir(parents=True)
     assert eligibility(tmp_path) == "ready"
+    coverage.update(anterior=0.79, ventral=0.8)
+    record("status.json", dict(step="complete", coverage=coverage, review=["anterior"]))
+    record("coverage.json", dict(common_t1w=coverage, review=["anterior"]))
+    assert eligibility(tmp_path) == "review"
+    policy = roi_policy(tmp_path)
+    assert policy["included"] == ["posterior", "dorsal", "ventral"]
+    record("roi_eligibility.json", dict(policy, excluded=[]))
+    with pytest.raises(ValueError, match="Stale"):
+        eligibility(tmp_path)
+    record("roi_eligibility.json", policy)
+    assert eligibility(tmp_path) == "ready"
+    record("status.json", dict(step="complete", coverage=coverage, review=["anterior", "motion"]))
+    with pytest.raises(ValueError, match="Review"):
+        eligibility(tmp_path)
+    record("status.json", dict(step="complete", coverage=coverage, review=["anterior"]))
     runs.popitem()
     record("checks.json", dict(runs=runs))
     with pytest.raises(ValueError, match="volume"):
         eligibility(tmp_path)
+
+
+def test_grid_rejects_missing_or_reintroduced_roi():
+    grid = dict(posterior=True, ventral=True, dorsal=True)
+    with pytest.raises(ValueError, match="grid"):
+        grid_rois(grid)
+    grid["excluded"] = np.array(["anterior"])
+    assert grid_rois(grid) == ["posterior", "dorsal", "ventral"]
+    with pytest.raises(ValueError, match="grid"):
+        grid_rois(dict(grid, anterior=True))
 
 
 def test_remove_shared_response():

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from bonus_value import bonus_values
-from estimates import eligibility
+from estimates import eligibility, grid_rois
 from feat_queue import save_table
 from feedback import TASKS, check, trials
 from pilot import SOURCES, responses, run_data
@@ -148,7 +148,7 @@ def fit_pair(batch, sub, task, method, table, grid):
 
     records = []
     for (name, adjust), pair in fitted.items():
-        for region in SOURCES:
+        for region in grid_rois(grid):
             mask = grid[region]
             record = dict(
                 subject=sub,
@@ -219,6 +219,8 @@ def collect(batch, subjects, failed):
         combined = pd.concat(tables, ignore_index=True)
         save_table(root / "scores.tsv", combined)
         keys = ["task", "stage", "method", "target", "adjusted"]
+        regions = combined.groupby(keys + ["roi"]).r.agg(["count", "median", "min", "max"])
+        save_table(root / "roi_summary.tsv", regions.reset_index())
         by_subject = combined.groupby(keys + ["subject"]).r.agg(["count", "median"])
         by_subject.loc[by_subject["count"] != len(SOURCES), "median"] = np.nan
         summary = by_subject.groupby(keys)["median"].agg(["count", "median", "min", "max"])

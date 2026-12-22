@@ -133,7 +133,7 @@ def decode(rows, patterns, target):
     return folds
 
 
-def common_rois(p, stems, masks, atlas, bridge):
+def common_rois(p, stems, masks, atlas, bridge, included=SOURCES):
     func = p / "func"
     first = func / (stems[0] + "_space-T1w_desc-brain_mask.nii.gz")
     ref = nib.load(first)
@@ -144,7 +144,7 @@ def common_rois(p, stems, masks, atlas, bridge):
     common = np.logical_and.reduce(
         [voxels(func / (stem + "_space-T1w_desc-brain_mask.nii.gz"), ref) > 0 for stem in stems]
     )
-    regions = {name: labels[name] & common for name in SOURCES}
+    regions = {name: labels[name] & common for name in included}
     check(all(r.any() for r in regions.values()), "Empty common ROI")
     return ref, regions
 

@@ -13,7 +13,7 @@ import pandas as pd
 from scipy.stats import t
 
 from continuous import controls, slope, targets
-from estimates import eligibility
+from estimates import eligibility, grid_rois
 from feat_queue import save_table
 from feedback import TASKS, check
 from pilot import SOURCES
@@ -100,7 +100,8 @@ def run_model(path, audit, task, run, rows, grid, joint):
     lsa = np.load(audit / f"{key}_lsa_betas.npy")
     inv = np.linalg.pinv(design.to_numpy(), rcond=1e-10)[:n]
     validate_projection(inv, partial, lsa, rounding)
-    means = np.column_stack([partial[:, grid[r]].mean(axis=1) for r in SOURCES])
+    regions = grid_rois(grid)
+    means = np.column_stack([partial[:, grid[r]].mean(axis=1) for r in regions])
     # Compare a one-second, delivered-outcome parametric GLM with historical levels.
     names = (
         ["points", "surprise_bits"]
@@ -116,7 +117,7 @@ def run_model(path, audit, task, run, rows, grid, joint):
             c = controls(rows, name, "feedback", adjusted)
             other = np.column_stack([nuisance, fb @ c])
             beta, info = slope(fb @ z, other, means)
-            for i, roi in enumerate(SOURCES):
+            for i, roi in enumerate(regions):
                 outcomes.append(
                     dict(
                         task=task,
@@ -190,7 +191,7 @@ def analyze(batch, sub, method, out):
             maps.append(pair)
         rsa = [
             dict(subject=sub, method=method, roi=r, **contrasts(*(m[:, :, grid[r]] for m in maps)))
-            for r in SOURCES
+            for r in grid_rois(grid)
         ]
     save_table(out / "rsa.tsv", pd.DataFrame(rsa))
     if results:
@@ -217,6 +218,7 @@ def aggregate(root, files):
     contrasts = []
     for metric in ("independent_difference", "diagonal_trend_difference"):
         levels = rsa.pivot(index=["method", "subject"], columns="roi", values=metric)
+        levels = levels.reindex(columns=list(SOURCES))
         contrasts.append(
             pd.DataFrame(
                 {

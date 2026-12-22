@@ -8,6 +8,7 @@ import pytest
 
 import feat_queue as queue
 from feat_lsa import design
+from pilot import SOURCES
 from reliability import metrics
 
 
@@ -41,7 +42,7 @@ def test_compare_paired_levels(tmp_path):
     root = tmp_path / "feat-lsa/example"
     for p in (src, audit, root):
         p.mkdir(parents=True)
-    vox = {name: np.arange(48) // 12 == i for i, name in enumerate(queue.SOURCES)}
+    vox = {name: np.arange(48) // 12 == i for i, name in enumerate(SOURCES)}
     np.savez(src / "grid.npz", indices=np.arange(48), **vox)
     events = pd.DataFrame(
         dict(

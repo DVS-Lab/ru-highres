@@ -17,6 +17,7 @@ import pandas as pd
 import SimpleITK as sitk
 from sklearn.preprocessing import StandardScaler
 
+from estimates import eligibility
 from feedback import TASKS, check
 from feat_queue import save_table
 from reliability import metrics
@@ -162,8 +163,6 @@ def trial_rows(path, expected):
 
 
 def read_patterns(batch, sub, task, root):
-    from estimates import eligibility
-
     check(eligibility(batch / "jobs" / sub) == "ready", "Held preprocessing")
     events = batch / "first-level/results" / sub / f"{task}_events.tsv"
     table = pd.read_csv(events, sep="\t", dtype={"outcome": str})
@@ -243,8 +242,13 @@ def publish(dest, func, *args):
 
 
 def ready(batch, sub, task):
-    state = json.loads((batch / "jobs" / sub / "status.json").read_text())
-    if state["step"] != "complete" or state["review"]:
+    job = batch / "jobs" / sub
+    state = json.loads((job / "status.json").read_text())
+    if state["step"] != "complete":
+        return False
+    if state["review"] and (
+        not (job / "roi_eligibility.json").exists() or eligibility(job) != "ready"
+    ):
         return False
     return all(
         (batch / "feat-lsa" / sub / f"{task}_{i}.feat/checked.json").is_file() for i in [1, 2]
