@@ -378,3 +378,50 @@ Coverage does not establish adequate sensitivity. Digit identity is
 inseparable from amount here, and letters can correlate with learned deck
 properties. Neither is an independent visual localizer. Do not select
 participants, regions or models based on observed decoding.
+
+### Feedback amplitude and character geometry
+
+Use the same checked FEAT pairs, labels and voxels as the identity control.
+On the rendering machine, supply a Helvetica regular/bold collection and
+generate a private numerical model with `python feedback_pixels.py "$FONT"
+pixels.json`. Place only the JSON in a new `$BATCH/visual-checks/` directory
+on the analysis host. The model records font digest and renderer versions.
+It approximates CardGameTask.m (size 50, regular bounds, bold white text,
+216-pixel crop); the common background cancels. These are not captured
+screens. Font metrics, rounding and antialiasing may differ.
+
+From the trialwise directory with the same environment as above:
+
+```bash
+umask 077
+mkdir -p "$BATCH/visual-checks/logs"
+export BATCH FSLDIR
+tmux -L ru-feat new-session -d -s checks \
+  'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 12 python -B -u visual_checks.py "$BATCH" --watch >>"$BATCH/visual-checks/logs/checks.log" 2>&1'
+```
+
+The watcher polls every minute after each pass. It waits for published
+identity scores, checks the feature count and reproduces both mean and
+centered pattern correlations before reporting geometry. Run without
+`--watch` for a single pass or to retry failures after reviewing logs.
+Write the identity process exit status to `visual-control/logs/visual.exit`
+when it terminates to trigger a final pass; otherwise polling stops at
+96 hours. Check for missing pairs and use a new directory on input changes.
+
+- **Amplitude** (`checks.tsv`): average all answered feedback coefficients
+  within a run, divided by voxel mean signal, times 100 and the isolated
+  one-second boxcar response peak (~0.209). Report spatial means
+  (`peak_1`, `peak_2`), spatial medians and the correlation between maps
+  (`map_r`). This is signed fitted peak percent change relative to implicit
+  baseline with decisions modeled separately, not a fixation contrast,
+  significance test or selective measure of vision.
+- **Geometry** (`distances.tsv`): average by displayed symbol in each run,
+  remove each pattern's spatial mean, and for each symbol pair multiply
+  the run-specific difference patterns voxelwise and average. Retain
+  negative cross-products. These are unwhitened cross-run distances in
+  squared coefficient units, not crossnobis. Compare with RMS grayscale
+  pixel differences using Spearman correlation (`pixel_rho`). The
+  descriptive upper tail enumerates all 24 joint label assignments,
+  including the observed one. Six dependent pairs, possible deck and
+  amount confounding, and an approximate renderer limit interpretation.
+  Missing identities prevent geometry but not amplitude estimation.

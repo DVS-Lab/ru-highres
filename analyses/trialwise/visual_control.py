@@ -161,7 +161,7 @@ def trial_rows(path, expected):
     return rows
 
 
-def analyze(batch, sub, task, root, out):
+def read_patterns(batch, sub, task, root):
     from estimates import eligibility
 
     check(eligibility(batch / "jobs" / sub) == "ready", "Held preprocessing")
@@ -201,21 +201,31 @@ def analyze(batch, sub, task, root, out):
         images.append(
             np.stack([voxels(f / "stats" / f"pe{k}.nii.gz", ref)[union] for k in rows.pe])
         )
+    patterns = {}
+    for name in REGIONS:
+        use = selected & masks[name][union]
+        patterns[name] = [100 * a[:, use] / m[use] for a, m in zip(images, means, strict=True)]
+    return table, labels, decks, patterns
+
+
+def analyze(batch, sub, task, root, out):
+    table, labels, decks, patterns = read_patterns(batch, sub, task, root)
+    alphabet = np.array(list(TASKS[task]))
     results = []
     pred = table[["run", "scan", "trial", "beta_row", "outcome", "deck"]].copy()
     check(
         np.array_equal(pred.run, np.repeat([1, 2], [len(y) for y in labels])),
         "Unexpected row order",
     )
-    for name in REGIONS:
-        use = selected & masks[name][union]
-        row = dict(subject=sub, task=task, region=name, features=int(use.sum()), trials=len(table))
-        if not use.any():
+    for name, data in patterns.items():
+        row = dict(
+            subject=sub, task=task, region=name, features=data[0].shape[1], trials=len(table)
+        )
+        if not row["features"]:
             row["status"] = "no_voxels"
         elif any(len(np.unique(y)) != 4 for y in labels):
             row["status"] = "missing_identity"
         else:
-            data = [100 * a[:, use] / m[use] for a, m in zip(images, means, strict=True)]
             scores, guesses = decode(data, labels, decks)
             row.update(status="complete", **scores)
             pred[name] = alphabet[np.concatenate(guesses)]
