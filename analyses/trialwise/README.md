@@ -194,3 +194,61 @@ Both fits use the pilot's unsmoothed percent-signal OLS and nuisance model.
 These are ROI estimates, not the original FEAT statistics, whole-brain
 maps, RSA similarities or cross-validated MVPA scores. Keep runs separate
 and review motion, level balance and reliability before group analysis.
+
+## Cross-run reliability and design audit
+
+Run from here in the same environment after the first-level queue has
+written its status. Omit `--watch` to audit current completions once.
+
+```bash
+export BATCH
+tmux -L ru-firstlevel new-session -d -s reliability \
+  'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 10 python -B -u reliability.py "$BATCH" --watch >>"$BATCH/first-level/logs/reliability.log" 2>&1'
+```
+
+The watcher polls once per minute, requires completed estimates and
+rechecks eligibility. It never changes first levels or QC. Each subject's
+results appear by rename under `first-level/reliability/`. Check the log
+for failures and restart to retry missing results with unchanged inputs.
+The watcher stops when first levels reach terminal states or the parent
+queue writes its exit marker. Inspect the parent status if interrupted.
+
+For answered trial i, the literal LS-S model at each voxel is:
+
+```text
+y = intercept + b_i F_i + b_other sum(F_j, j != i)
+    + b_decision D + b_miss M + Z gamma + error
+```
+
+F is a 1 s outcome, D pools all answered choices from onset to response,
+and M pools missed choices over their recorded durations (absent if none).
+Each is convolved with the integrated double-gamma HRF at slice-time
+corrected sampling times. Z is the nuisance matrix above. No waiting-phase
+regressor, condition modulator or temporal prewhitening is used. Only
+b_i is retained per fit. The audit checks each saved voxel coefficient
+against explicit target-versus-others OLS and also checks the four-level
+joint fit. The LS-A sensitivity fit replaces both feedback columns with
+one column per answered trial in one GLM; other columns stay fixed.
+LS-A trial estimates are not substituted for the saved LS-S estimates.
+For every run, inspect `*_lss.tsv` (first answered target), `*_lsa.tsv`
+(all targets), `*_timing.tsv` and `audit.json` for column counts, first
+sample time, maximum LS-S target VIF and maximum absolute beta discrepancy.
+
+The cumulative `scores.tsv` has one row per participant, task, model
+and ROI. Compute four level patterns independently per run: means of
+LS-S or LS-A betas by historical level, or joint condition coefficients.
+These are repeated levels, not matched trials. Each task has one run pair.
+
+- `centered_r`: subtract each level's spatial mean and then each voxel's
+  mean across the four levels within run. Pearson-correlate the flattened
+  level-by-voxel arrays across runs with equal level weighting.
+- `mean_r`: spatial correlation of the two equal-weight mean feedback maps.
+- `slope_r`: spatial correlation of [-3, -1, 1, 3] contrast maps.
+- `rdm_rho`: Spearman correlation of the six corresponding upper-triangle
+  entries of within-run correlation-distance matrices (1 minus spatial r).
+
+Undefined correlations are missing, not zero. Distances share levels and
+voxels are spatially dependent. Scores are descriptive, not independent
+observations, subject exclusion criteria or model-selection thresholds.
+Subjective bins may change meaning across runs. This does not measure
+single-trial test-retest reliability or validate continuous information scores.

@@ -7,10 +7,11 @@ import pandas as pd
 import pytest
 
 from estimates import conditions, eligibility
-from pilot import responses
+from pilot import lss, responses
+from reliability import audit_run, follow, metrics
 
 
-def test_joint_levels_with_miss_and_confounds():
+def test_joint_levels_with_miss_and_confounds(tmp_path):
     times = np.arange(160) * 2 + 0.97
     rng = np.random.default_rng(5)
     choices = 4 + np.arange(16) * 17
@@ -43,6 +44,18 @@ def test_joint_levels_with_miss_and_confounds():
     np.testing.assert_allclose(beta, target, atol=1e-9)
     np.testing.assert_allclose(residual, 0, atol=1e-9)
     assert stats["counts"] == [3, 4, 4, 4]
+    events = events.assign(trial=np.arange(1, 17), rt=1.5)
+    saved, _ = lss(events, times, conf, signal)
+    args = events, times, conf, ["a", "b"], signal
+    fits, audit = audit_run(*args, saved, beta, tmp_path / "run")
+    np.testing.assert_allclose(fits["lsa"], target, atol=1e-9)
+    assert audit["max_abs_error"] < 1e-9
+    assert audit["lsa_columns"] - audit["lss_columns"] == 13
+    x = pd.read_csv(tmp_path / "run_lss.tsv", sep="\t")
+    assert list(x) == ["target_1", "other_outcomes", "decisions", "misses", "intercept", "a", "b"]
+    np.testing.assert_allclose(x.other_outcomes, fb[:, 1:].sum(axis=1), atol=1e-12)
+    with pytest.raises(AssertionError):
+        audit_run(*args, saved[::-1], beta, tmp_path / "bad")
     with pytest.raises(ValueError, match="Non-estimable"):
         conditions(events, times, np.column_stack([conf, fb[:, labels == 2].sum(axis=1)]), signal)
     with pytest.raises(ValueError, match="Missing"):
@@ -78,3 +91,42 @@ def test_qc_gate_requires_all_runs_and_no_flags(tmp_path):
     record("checks.json", dict(runs=runs))
     with pytest.raises(ValueError, match="volume"):
         eligibility(tmp_path)
+
+
+def test_remove_shared_response():
+    rng = np.random.default_rng(19)
+    levels = rng.normal(size=(4, 50))
+    background = 100 * rng.normal(size=50)
+    common = metrics(np.stack([levels + background, background - levels]))
+    assert common["mean_r"] > 0.99
+    assert common["centered_r"] == pytest.approx(-1)
+    assert common["slope_r"] == pytest.approx(-1)
+    same = metrics(np.stack([levels, levels]))
+    for r in same.values():
+        assert r == pytest.approx(1)
+    assert np.isnan(metrics(np.ones((2, 4, 6)))["centered_r"])
+
+
+def test_watch_only_published_complete_cases(tmp_path, monkeypatch):
+    first = tmp_path / "first-level"
+    first.mkdir()
+    calls = []
+
+    def stub(batch, sub, out):
+        calls.append(sub)
+        (out / "scores.tsv").write_text(f"subject\n{sub}\n")
+
+    monkeypatch.setattr("reliability.measure", stub)
+    states = {"one": "complete", "two": "waiting", "three": "review"}
+    (tmp_path / "participants.json").write_text(json.dumps(list(states)))
+    (first / "status.json").write_text(json.dumps(states))
+
+    def finish(seconds):
+        states["two"] = "complete"
+        (first / "status.json").write_text(json.dumps(states))
+
+    monkeypatch.setattr("reliability.time.sleep", finish)
+    assert follow(tmp_path, True) == 0
+    assert follow(tmp_path, False) == 0
+    assert calls == ["one", "two"]
+    assert (first / "reliability/scores.tsv").read_text() == "subject\none\ntwo\n"
