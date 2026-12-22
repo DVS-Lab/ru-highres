@@ -26,11 +26,11 @@ NAMES = {
 }
 
 
-def label_set(rows, task):
+def label_set(rows, task, names=None):
     if task == "informative":
         rows = add_frequency(rows)
     values, projectors, retained = [], [], {}
-    for name in NAMES[task]:
+    for name in NAMES[task] if names is None else names:
         key = "shift_pp" if name == "unique_shift_pp" else name
         y = rows[key].to_numpy(dtype=float)
         x = controls(rows, key, "feedback", True)
@@ -114,33 +114,37 @@ def search(patterns, labels, mask, affine):
     return result, sizes
 
 
-def analyze(batch, sub, task, out):
+def load_runs(batch, sub, tasks):
+    """Use identical trial order and positive fitted support across the requested runs."""
     check(eligibility(batch / "jobs" / sub) == "ready", "QC hold")
-    table = targets(batch, sub, task)
-    paths = [batch / "feat-lsa" / sub / f"{task}_{r}.feat" for r in (1, 2)]
-    ref = nib.load(paths[0] / "mask.nii.gz")
+    tables = {task: targets(batch, sub, task) for task in tasks}
+    paths = {
+        (task, r): batch / "feat-lsa" / sub / f"{task}_{r}.feat" for task in tasks for r in (1, 2)
+    }
+    ref = nib.load(next(iter(paths.values())) / "mask.nii.gz")
     common = np.ones(ref.shape, dtype=bool)
-    events = []
-    means = []
-    for r, path in enumerate(paths, 1):
+    events, means = {}, {}
+    for (task, r), path in paths.items():
+        table = tables[task]
         rows = table[table.run == r]
         record = json.loads((path / "checked.json").read_text())
         check(
-            (record["subject"], record["task"], record["run"], record["trials"])
-            == (sub, task, r, len(rows)),
+            (record["subject"], record["task"], record["run"], record["trials"], record["scan"])
+            == (sub, task, r, len(rows), rows.scan.iloc[0]),
             "FEAT marker mismatch",
         )
         trial_rows(path / "trials.tsv", rows)
-        events.append(rows)
-        means.append(image(path / "mean_func.nii.gz", ref))
+        events[task, r] = rows
+        means[task, r] = image(path / "mean_func.nii.gz", ref)
         common &= (
             (image(path / "mask.nii.gz", ref) > 0)
-            & (means[-1] > 0)
+            & (means[task, r] > 0)
             & (image(path / "stats/sigmasquareds.nii.gz", ref) > 0)
         )
-    labels = [label_set(rows, task) for rows in events]
-    patterns = []
-    for path, mean, rows in zip(paths, means, events, strict=True):
+    check(common.any(), "No common fitted voxels")
+    patterns = {}
+    for key, path in paths.items():
+        rows, mean = events[key], means[key]
         data = np.stack(
             [
                 100 * image(path / f"stats/pe{i}.nii.gz", ref)[common] / mean[common]
@@ -149,21 +153,27 @@ def analyze(batch, sub, task, out):
             axis=1,
         )
         check(np.isfinite(data).all(), "Nonfinite trial map")
-        patterns.append(data)
-    scores, sizes = search(patterns, labels, common, ref.affine)
-    nib.save(nib.Nifti1Image(sizes, ref.affine), out / "neighbors.nii.gz")
+        patterns[key] = data
+    return patterns, events, common, ref.affine
+
+
+def analyze(batch, sub, task, out):
+    patterns, events, common, affine = load_runs(batch, sub, [task])
+    labels = [label_set(events[task, r], task) for r in (1, 2)]
+    scores, sizes = search([patterns[task, r] for r in (1, 2)], labels, common, affine)
+    nib.save(nib.Nifti1Image(sizes, affine), out / "neighbors.nii.gz")
     for k, name in enumerate(NAMES[task]):
         for suffix, a in [
             ("test2", scores[..., 0, k]),
             ("test1", scores[..., 1, k]),
             ("mean", scores[..., k].mean(axis=3)),
         ]:
-            nib.save(nib.Nifti1Image(a, ref.affine), out / f"{name}_{suffix}_r.nii.gz")
+            nib.save(nib.Nifti1Image(a, affine), out / f"{name}_{suffix}_r.nii.gz")
     audit = dict(
         subject=sub,
         task=task,
         radius_mm=RADIUS_MM,
-        full_size=len(offsets(ref.affine)),
+        full_size=len(offsets(affine)),
         centers=int((sizes > 0).sum()),
         common=int(common.sum()),
         retained=[item[2] for item in labels],
@@ -172,8 +182,10 @@ def analyze(batch, sub, task, out):
     print(time.ctime(), sub, task, audit["centers"], flush=True)
 
 
-def follow(batch, out, workers, watch):
-    check(1 <= workers <= 4, "Invalid worker limit")
+def follow(batch, out, workers, watch, *, analyses=None, aggregate=None):
+    check(1 <= workers <= 8, "Invalid worker limit")
+    if analyses is None:
+        analyses = {task: ((task,), analyze) for task in TASKS}
     out.mkdir(mode=0o700, exist_ok=True)
     subjects = json.loads((batch / "participants.json").read_text())
     check(len(set(subjects)) == len(subjects) == 19, "Cohort mismatch")
@@ -185,23 +197,26 @@ def follow(batch, out, workers, watch):
             done = (batch / "feat-lsa/logs/cohort.exit").exists()
             jobs = {}
             for sub in subjects:
-                for task in TASKS:
-                    dest = out / sub / task
+                for name, (required, run) in analyses.items():
+                    dest = out / sub / name
                     if (
                         (dest / "audit.json").exists()
-                        or (sub, task) in failed
-                        or not ready(batch, sub, task)
+                        or (sub, name) in failed
+                        or not all(ready(batch, sub, task) for task in required)
                     ):
                         continue
                     dest.parent.mkdir(mode=0o700, exist_ok=True)
-                    jobs[pool.submit(publish, dest, analyze, batch, sub, task)] = (sub, task)
+                    jobs[pool.submit(publish, dest, run, batch, sub, name)] = (sub, name)
             for job, key in jobs.items():
                 try:
                     job.result()
                 except Exception:
                     traceback.print_exc()
                     failed.append(key)
-            if not watch or done or time.monotonic() > deadline:
+            final = not watch or done or time.monotonic() > deadline
+            if aggregate is not None and (jobs or final):
+                aggregate(out, subjects)
+            if final:
                 break
             time.sleep(60)
     check(not failed, f"Review searchlights: {failed}")

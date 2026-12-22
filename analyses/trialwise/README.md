@@ -802,3 +802,66 @@ directory after any model or data change.
   select ROIs from peaks or interpret them as significant. Group inference
   requires separate alignment, a coverage rule, and multiple-testing
   control across locations and hypotheses.
+
+## Cross-task transfer
+
+Run in the private batch after the first-level audits. This uses the same
+FEAT exit marker and Linux environment as the within-task searchlights.
+Use a fresh output directory and log names. For a detached run, source
+the environment in the tmux session, make the absolute paths available
+there, and ensure the queue exit code is recorded even on failure:
+
+```bash
+umask 077
+export BATCH
+export TRANSFER="$BATCH/cross-task"
+mkdir -p "$TRANSFER" "$BATCH/logs"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+tmux -L ru-feat new-session -d -s region-cross \
+  'umask 077; python -B -u cross_task.py "$BATCH" "$TRANSFER" --workers 8 --watch >"$BATCH/logs/region-cross.log" 2>&1; echo "$?" >"$BATCH/logs/region-cross.exit"'
+tmux -L ru-feat new-session -d -s region-sensitivity \
+  'umask 077; python -B -u transfer_qc.py "$BATCH" "$TRANSFER" --until "$BATCH/logs/region-cross.exit" >"$BATCH/logs/region-sensitivity.log" 2>&1'
+```
+
+- **Question:** does a pattern trained on larger versus smaller point
+  rewards generalize to more versus less predictable letters, or to
+  larger versus smaller modeled belief shifts? Also train each ICT target
+  and test on ACT points. Predictability is **higher** for more frequent
+  letters, not for surprising letters. Neither points nor model updates
+  are direct ratings of pleasure or observed learning.
+- **Folds:** within participant, train on one source run and score each
+  opposite-task run. Use all four train/test pairs in order (1,1), (1,2),
+  (2,1), (2,2) per direction. Check the actual counterbalanced scan numbers
+  and trial indices. Runs are disjoint within a fold but reused across
+  folds and directions. Average the four scores per participant, not the
+  trials or people across folds. Neither direction is an independent
+  replication of the other.
+- **Features:** require all four checked unsmoothed FILM runs. Intersect
+  the fitted, positive-mean masks, use the same 4 mm searchlights and
+  training-only scaling and ridge penalty as above. Also train separately
+  on each entire eligible anatomical ROI, without peak selection. Check
+  that the percent signal change values agree with the stored ROI arrays.
+- **Primary exploratory score:** train on the continuous target with the
+  same nuisance adjustment as within-task decoding. Evaluate held-out
+  partial Pearson r. Check retained target variance in each run: trial
+  position and exposure may explain much of the belief shift.
+- **Secondary score:** train a separate ridge model on a centered binary
+  label without adjusting labels for nuisance. High means 3-4 points,
+  programmed probability 0.3-0.4, or shift strictly above the within-run
+  behavioral median (ties low). Score the other task by ROC AUC with average
+  ranks for ties. Chance is 0.5. This is not accuracy or an adjusted test;
+  visual identity, trial time and exposure can contribute.
+- **Files:** each `transfer/` contains `roi_folds.tsv`, `audit.json`,
+  `neighbors.nii.gz`, four-volume `*_folds.nii.gz` maps and corresponding
+  mean maps. At the root, `roi_subjects.tsv` and `roi_summary.tsv` give
+  participant means, sample sizes and descriptive means and standard errors.
+  Without `--watch`, run one pass. The watcher requires complete outputs at
+  exit. Omit `--until` for a one-pass sensitivity summary after decoding.
+- **Sensitivity:** `motion.tsv` records coverage group, task order and
+  maximum run count of frames with FD > 0.5 mm. `sensitivity.tsv` compares
+  all available participants per ROI, those eligible in every ROI, and
+  those with no run exceeding 20% such frames (out of 326). This last
+  check is exploratory, chosen after inspecting motion, not a change to
+  eligibility. These summaries do not test for a difference between
+  targets or establish group significance. Address dependence and
+  multiplicity before inferential use.
