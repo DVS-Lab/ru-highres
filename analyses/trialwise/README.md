@@ -261,8 +261,12 @@ y = intercept + b_i F_i + b_other sum(F_j, j != i)
     + b_decision D + b_miss M + Z gamma + error
 ```
 
-F is a 1 s outcome, D pools all answered choices from onset to response,
+F is a 1 s outcome, D pools all answered choices through confirmation,
 and M pools missed choices over their recorded durations (absent if none).
+The archived event-file latency (also called RT below) includes the 750 ms
+confirmation after the button press. The separate response window is 2.5 s;
+the miss EV lasts 3.25 s. A constant shift in a covariate with an intercept
+does not change its span, but shortening a convolved boxcar changes the GLM.
 Each is convolved with the integrated double-gamma HRF at slice-time
 corrected sampling times. Z is the nuisance matrix above. No waiting-phase
 regressor, condition modulator or temporal prewhitening is used. Only
@@ -336,7 +340,7 @@ pilot run before starting the queue, use
   No additional motion correction, resampling, smoothing or temporal
   filtering. The file named `filtered_func_data` is the masked FEAT input.
 - The sampled LS-A columns are those of the Python audit, including
-  RT-duration decisions, misses when present, confounds and cosine drift.
+  choice-plus-confirmation durations, misses when present, confounds and cosine drift.
   No separate anticipation term. Demean the columns, omit the intercept
   for FILM and standardize **only** non-outcome columns. Refit OLS on
   matched voxels to check agreement with the saved Python estimates.
@@ -535,7 +539,7 @@ trial and PE rows. Publish per-task predictors and scores atomically.
    and signed prediction error for points, the three comparison scores
    for letters, and surprise and KL for both. Feedback EVSI checks
    carryover of a pre-outcome variable, not the value of the seen letter.
-2. Decision: fit the original ROI time series by OLS. Modulate RT-duration
+2. Decision: fit the original ROI time series by OLS. Modulate choice-plus-confirmation
    decision boxcars with standardized chosen-deck EVSI or expected points.
    Keep pooled decisions, individual feedback regressors, misses and the
    audited nuisance design. No future feedback enters decision weights.
@@ -563,7 +567,7 @@ duration (whole-second precision, unknown save latency and clock offset).
 This cannot establish absolute synchronization.
 
 Compare fitted peaks across FILM, LS-A OLS and pooled OLS; the decision
-coefficient uses a one-second equivalent for an RT-duration regressor.
+coefficient uses a one-second equivalent for the choice-plus-confirmation regressor.
 Inspect halves and leave-one-trial-out means of the original LS-A coefficients,
 motion, DVARS, temporal SNR, nuisance variants and alternative decision
 durations. The no-decision variant is deliberately misspecified. Compare
@@ -958,3 +962,54 @@ using the run-specific projector for training and held-out scoring.
 These are sensitivity checks, not new eligibility criteria or independent
 replications. Weak repeatability limits both targets; it is not evidence
 that reliabilities are equal or that a neural process is absent.
+
+## Manuscript figures
+
+Use the completed release, not a queue snapshot. The audit is read-only
+except for its private output. Supply the same archived maps and notebook
+replay used above. Run the cohort audit and matched RSA on the data host.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+mkdir -p "$PRIVATE/inputs"
+python manuscript_audit.py "$PROJECT" "$BEHAVIOR" "$BATCH" "$PRIVATE/nuisance.tsv"
+python manuscript_rsa.py "$BATCH" "$MAPS" "$REPLAY" "$PRIVATE/inputs"
+python manuscript_figures.py "$PRIVATE/inputs" "$REPLAY/participants.tsv" \
+  "$BATCH/ventral-diagnostics/summary.tsv" "$PRIVATE/figures"
+```
+
+Alongside `matched_rsa.tsv`, the inputs directory needs `motion.tsv` and
+`roi_subjects.tsv` from the final cross-task analysis, and the paired
+behavioral summary from [task_contrast.py](../pupil/task_contrast.py)
+named `task-contrast-paired.json`. This summary uses both games without
+requiring any eye recordings. All figures, tables and inputs stay private.
+
+- Audit: compare saved nuisance columns with the fMRIPrep tables and
+  numeric VEST designs, after centering and the appropriate scaling.
+  Inspect the actual FILM commands, trial counts, choice timing in the
+  original logs, outliers and residual degrees of freedom. Historical EV
+  files are the currently available copies, not guaranteed immutable inputs.
+  This does not reconstruct the recruitment exclusions or validate archived
+  image registration.
+- Figures 1-2: show the counterbalanced design, programmed decks and
+  paired task/choice checks. The imaging group is a subset. Forecast
+  gain describes environmental structure, not learning or pleasure.
+- Figure 3: keep archived fixed effects distinct from the matched comparison
+  of pooled vs. separate first-level maps. Re-average checked FILM trial
+  estimates using either reconstructed count ranks or the programmed
+  frequencies used in decoding. Stop on empty cells or a mismatch with
+  the archived independent-run or count-rank reference estimates.
+- Figure 4: magnitude RSA correlates the four level indices with the four
+  same-level cross-run similarities. This is neither a mean BOLD slope
+  nor a test of transfer. The latter averages both train/test directions
+  within person before contrasting predictability and modeled belief shift.
+  S1 shows individual estimates, motion and adjustment sensitivities, and
+  the separate binary classifier.
+- `estimates.tsv` contains paired contrasts and unadjusted two-sided
+  participant t intervals/tests. RSA differences are points minus letters;
+  decoding differences are predictability minus shift. The regional
+  interaction subtracts dorsal from ventral on matched participants.
+  `holm_four` adjusts across four anatomical regions separately for each
+  family, model, sample, direction and metric, not across all analyses.
+  No folds, trials or voxels count as independent participants.
