@@ -7,6 +7,7 @@ import pytest
 from bonus_value import bonus_values, expected_gain, history_controls
 import continuous as ct
 from pilot import responses
+from sequence_check import values
 from visual_diagnostic import diagnose, fir, spatial, PEAK
 
 
@@ -27,6 +28,17 @@ def test_predictive_value_and_observed_draw():
     future.loc[2, "deck"] = 3
     np.testing.assert_allclose(history_controls(future)[:3], history_controls(rows)[:3])
     assert not history_controls(rows)[3, :, :4].any()
+
+
+def test_batch_value_matches_direct_draws():
+    rng = np.random.default_rng(11)
+    draws = (
+        np.stack([rng.multinomial(n, [0.4, 0.3, 0.2, 0.1], size=8) for n in (14, 8, 24)], axis=1)
+        + 1
+    )
+    np.testing.assert_allclose(
+        values(draws), np.stack([expected_gain(x) for x in draws]), atol=1e-9
+    )
 
 
 def test_partial_slope_matches_joint_fit():

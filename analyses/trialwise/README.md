@@ -437,6 +437,7 @@ umask 077
 export BATCH
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 python bonus_value.py "$PROJECT" "$BEHAVIOR" "$PRIVATE/choicechecks.json"
+python sequence_check.py "$PROJECT" "$PRIVATE/choicechecks.json" "$PRIVATE/replay.json"
 mkdir -p "$BATCH/continuous/logs"
 tmux -L ru-feat new-session -d -s continuous \
   'umask 077; export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; nice -n 12 python -B -u continuous.py "$BATCH" --watch >>"$BATCH/continuous/logs/continuous.log" 2>&1'
@@ -469,6 +470,15 @@ against the same calculation treating digits as nominal symbols, a
 negative control without an actual digit bonus test. The points model
 also includes expected points. Intervals are descriptive paired t
 intervals, not corrected inference on independent validation data.
+
+Compare chosen minus mean unchosen EVSI within person. In 999 replays,
+keep every decision fixed, shuffle feedback within person, run and chosen
+deck, and recompute the online predictions from scratch. This conditions
+on eventual choices and observed symbol totals: a descriptive check for
+sequence effects, not a valid randomization test of an adaptive policy.
+The replay interval is the central 95% of simulated cohort means, not a
+confidence interval. Check the batched marginal computation against the
+full four-draw calculation for each observed decision.
 
 **Imaging.** `continuous.py` polls every minute after a pass, stopping
 after a final pass at FEAT cohort exit or 96 hours. Omit `--watch` for a
