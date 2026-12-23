@@ -71,6 +71,9 @@ def test_pattern_transfer_and_opposed_means():
             tests[task, run] = (values.to_numpy()[:, None] * (pattern + 1), events)
     scores = evaluate(train, [g, g], tests, pattern=True)
     assert scores["held_out_auc"] == pytest.approx(1)
+    assert scores["gain_map_r"] == pytest.approx(1)
+    opposite = evaluate([train[0], -train[1]], [g, g], tests, pattern=True)
+    assert opposite["gain_map_r"] == pytest.approx(-1)
     assert scores["points_minus_shift"] == pytest.approx(2)
     mean = evaluate(train, [g, g], tests, pattern=False)
     assert mean["opposed_signs"] == 1

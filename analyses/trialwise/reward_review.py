@@ -166,7 +166,7 @@ def main_task(review, original, out):
     save_table(out / "activation.tsv", pd.DataFrame(rows))
 
 
-def compare(new, old, limit):
+def compare(new, old, limit, metrics=MEASURES):
     records = []
     for (mode, roi), g in new.groupby(["mode", "roi"]):
         live = g[g.coverage >= limit].set_index("subject", verify_integrity=True)
@@ -174,7 +174,7 @@ def compare(new, old, limit):
             "subject", verify_integrity=True
         )
         common = live.index.intersection(prev.index)
-        for k in MEASURES:
+        for k in metrics:
             for label, values in [
                 ("film", live[k]),
                 ("archive_matched", prev.loc[common, k]),

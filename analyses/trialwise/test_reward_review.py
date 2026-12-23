@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from map_repeatability import slopes
 from reward_review import compare, contrasts, MEASURES, REGIONS, trends
 
 
@@ -68,3 +69,29 @@ def test_trend_family_per_scheme():
     np.testing.assert_allclose(strongest.holm_eight, 8 * strongest.p)
     with pytest.raises(ValueError, match="Incomplete trend family"):
         trends(frame[frame.roi != "posterior"])
+
+
+def test_matched_slope_maps():
+    rng = np.random.default_rng(4)
+    runs = []
+    for run in [1, 2]:
+        x = pd.DataFrame(
+            dict(
+                run=run,
+                points=rng.normal(size=40),
+                rt=rng.random(40),
+                fd=rng.random(40),
+                exposure=rng.integers(0, 10, 40),
+                deck=rng.integers(1, 4, 40),
+                trial=np.arange(1, 41),
+            )
+        )
+        runs.append(
+            (x, x.points.to_numpy()[:, None] * np.array([2, 1, 3, 2 * run - 3, 0]))
+        )
+    masks = {"a": np.arange(5) < 3, "b": np.arange(5) >= 3}
+    a, b = slopes(runs, ["points"], "affective", masks)
+    assert a["value"] == pytest.approx(1)
+    assert b["value"] == pytest.approx(-1)
+    with pytest.raises(ValueError, match="run order"):
+        list(slopes(runs[::-1], ["points"], "affective", masks))

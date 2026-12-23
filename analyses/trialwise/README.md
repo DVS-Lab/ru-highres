@@ -1438,6 +1438,25 @@ paired differences between targets, not a difference of significance.
 Intervals and two-sided tests are pointwise. Define any joint claim
 and its family separately before interpreting the results.
 
+For spatial repeatability, run the following separately with the same
+source archive as in the pilot and a fresh output directory:
+
+```bash
+nohup setsid nice -n 10 "$PY" -B -u map_repeatability.py "$ORIGINAL" "$REVIEW" "$PRIVATE/repeat" \
+  --guess "$GUESS" "$ARCHIVE" "$GUESS/score.exit" </dev/null > "$PRIVATE/repeat.log" 2>&1 &
+```
+
+main.tsv contrasts standard and expanded motion terms on the released
+four-run grids (the stricter original 80% screen, not the re-extracted
+50% anterior sample). For each target, correlate the two run-specific
+adjusted slope maps over voxels before averaging over participants.
+The optional guessing monitor scores checked runs again without fitting
+new GLMs. It checks the saved AUC and transfer estimates before comparing
+gain/loss slope repeatability under the two pipelines. The new six-run
+coverage threshold is 50%; archived coverage uses finite varying tissue.
+descriptive.tsv is for monitoring only; matched.tsv requires successful
+completion and all expected archive matches. The archive must be mounted.
+
 ### Locating postscan files
 
 Use only trusted study directories, not whole home folders. The inventory

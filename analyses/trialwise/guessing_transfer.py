@@ -24,6 +24,7 @@ from feat_queue import save_table
 from feedback import check, TASKS
 from manuscript_stats import interval, holm, tsv
 from pilot import SOURCES
+from reliability import correlation
 from searchlight import label_set, local_patterns, predict
 
 MEASURES = [
@@ -131,6 +132,14 @@ def evaluate(train, games, tests, pattern):
         )
         scores.append(row)
     result = pd.DataFrame(scores).mean().to_dict()
+    if pattern:
+        # Spatial consistency of adjusted gain slopes, not classifier accuracy.
+        slopes = [
+            training_target(rows)[0].T @ values
+            for rows, values in zip(games, train, strict=True)
+        ]
+        result["gain_map_r"] = correlation(*slopes)
+        check(np.isfinite(result["gain_map_r"]), "Flat guessing contrast")
     if not pattern:
         # Opposite signs cancel exactly in the mean-only transfer estimates.
         result["opposed_signs"] = int(
