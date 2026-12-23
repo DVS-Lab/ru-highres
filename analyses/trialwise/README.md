@@ -1402,6 +1402,40 @@ Check jobs/*/status.json, film24/status.json and both exit codes. The
 watcher publishes interim.tsv by participant and group.tsv and
 associations.tsv only for complete paired scores. All outputs are private.
 
+### Revision cohort and acquisition audit
+
+Use this workflow for the revision. The older region-specific releases
+and archive comparisons below are for provenance and method checks only.
+Use a fresh private output directory and the same FSL, R library and
+Python environment as the extension. BEHAVIOR and SECOND are the two
+original MATLAB log directories. GUESS is the padded guessing batch.
+
+```bash
+umask 077
+"$PY" -B task_audit.py "$BEHAVIOR" "$SECOND" "$ORIGINAL" "$EXT" "$GUESS"
+"$PY" -B revision_cohort.py "$OUT" --main "$REVIEW" "$ORIGINAL" --workers 4
+"$PY" -B revision_cohort.py "$OUT" --guess "$GUESS" "$GUESS/score.exit"
+```
+
+The acquisition audit is an inventory, not an analysis sample. It checks
+each file against its staged events. Window and outcome summaries are the
+minimum, median and maximum of run medians. The second is estimated from
+the next decision onset minus the current feedback onset and ITI. It is
+not a display-offset measurement. Saved fields cannot verify a color or
+shape that was never logged. Do not infer the acquisition script version
+from matching trial counts.
+
+For inference, require at least 50% common four-run coverage in **each**
+of the four anatomical regions. Apply that retrospective decision once
+per participant, including behavior, the visual control, RSA, mean
+signal and decoding. The limit column in regions.tsv is zero because
+selection has already occurred. Keep schedules and count ranks separate.
+Standard and expanded RSA use the same people and matched ROI sizes.
+The guessing check can start once participants.json is written. Use only
+current 24-term fits for available pairs on this roster; report missing
+acquisitions separately. Hold the release if six-run coverage needs
+review. Only guess.tsv is final; check process exits before use.
+
 ### Four-region and matched guessing analyses
 
 Use the same host, absolute paths and environment. REVIEW must contain

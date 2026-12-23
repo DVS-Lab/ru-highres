@@ -60,10 +60,11 @@ def support(batch, sub, job):
     return ref, masks, coverage
 
 
-def patterns(batch, sub, ref, masks):
+def patterns(batch, sub, ref, masks, expanded=None):
     union = np.logical_or.reduce(list(masks.values()))
     good = np.ones(int(union.sum()), bool)
     result = {}
+    root = batch / "feat-lsa" if expanded is None else expanded
     for task in TASKS:
         table = targets(batch, sub, task)
         if task == "informative":
@@ -72,8 +73,10 @@ def patterns(batch, sub, ref, masks):
         else:
             table = table.assign(scheduled=table.legacy_level)
         for r in (1, 2):
-            folder = batch / "feat-lsa" / sub / f"{task}_{r}.feat"
+            folder = root / sub / f"{task}_{r}.feat"
             mark = json.loads((folder / "checked.json").read_text())
+            if expanded is not None:
+                check(mark["realignment_terms"] == 24, "Expected expanded motion")
             rows = table[table.run == r]
             check(
                 (
@@ -108,11 +111,11 @@ def patterns(batch, sub, ref, masks):
     return result, {name: mask[union] & good for name, mask in masks.items()}
 
 
-def participant(sub, batch, maps):
+def participant(sub, batch, maps, expanded=None):
     job = batch / "jobs" / sub
     check(eligibility(job) == "ready", "Held preprocessing")
     ref, masks, coverage = support(batch, sub, job)
-    levels, selected = patterns(batch, sub, ref, masks)
+    levels, selected = patterns(batch, sub, ref, masks, expanded)
     records = []
 
     def add(name, scheme, a, b, frac):

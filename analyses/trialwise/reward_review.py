@@ -96,13 +96,23 @@ def trends(frame):
     return result
 
 
-def main_task(review, original, out):
+def main_task(review, original, out, subjects=None):
     ext = review / "extension21"
     paired = ext / "paired"
     all_rsa = tsv(paired / "rsa_participants.tsv")
+    scores = tsv(paired / "transfer_participants.tsv").query("train=='both'")
+    limits = (0, 0.5, 0.8)
+    if subjects is not None:
+        all_rsa = all_rsa[all_rsa.subject.isin(subjects)]
+        scores = scores[scores.subject.isin(subjects)]
+        check(
+            set(scores.subject) == set(all_rsa.subject) == set(subjects),
+            "Roster mismatch",
+        )
+        limits = (0,)
     save_table(out / "trends.tsv", trends(all_rsa))
     rsa = all_rsa.query("model=='programmed'").copy()
-    scores = tsv(paired / "transfer_participants.tsv").query("train=='both'")
+    n = 21 if subjects is None else len(subjects)
     keys = ["subject", "roi"]
     coverage = rsa[keys + ["coverage"]]
     check(coverage.coverage.between(0, 1, inclusive="right").all(), "Invalid coverage")
@@ -110,16 +120,16 @@ def main_task(review, original, out):
     results = []
     for model, g in scores.groupby("model"):
         check(
-            g.subject.nunique() == 21 and len(g) == 84 and g.coverage.notna().all(),
+            g.subject.nunique() == n and len(g) == 4 * n and g.coverage.notna().all(),
             "Incomplete cohort",
         )
-        for limit in (0, 0.5, 0.8):
+        for limit in limits:
             eligible = g[g.coverage >= limit]
             for k in ("programmed", "shift_pp", C):
                 values = eligible.pivot(index="subject", columns="roi", values=k)
                 results.extend(group_rows(values, model=model, metric=k, limit=limit))
     rsa["pooled_average"] = (rsa.pooled_affective + rsa.pooled_informative) / 2
-    for limit in (0, 0.5, 0.8):
+    for limit in limits:
         for k in (
             "independent_difference",
             "independent_average",
@@ -145,6 +155,8 @@ def main_task(review, original, out):
     response = []
     for batch, expanded in [(original, review / "film24"), (ext, ext / "film24")]:
         for sub in json.loads((batch / "participants.json").read_text()):
+            if subjects is not None and sub not in subjects:
+                continue
             for model, root in [
                 ("standard", batch / "feat-lsa"),
                 ("motion24", expanded),
@@ -155,14 +167,20 @@ def main_task(review, original, out):
     rows = []
     for model, g in pd.DataFrame(response).groupby("model"):
         check(
-            len(g) == 42 and set(g.subject) == set(scores.subject),
+            len(g) == 2 * n and set(g.subject) == set(scores.subject),
             "Striatal cohort mismatch",
         )
         for metric in MEASURES[1:]:
             w = g.pivot(index="subject", columns="roi", values=metric)
             w["ventral_minus_dorsal"] = w.ventral - w.dorsal
             for k in w:
-                rows.append(dict(model=model, metric=metric, roi=k, **interval(w[k])))
+                summary = dict(model=model, metric=metric, roi=k, **interval(w[k]))
+                if subjects is not None:
+                    leave_one_out = (w[k].sum() - w[k]) / (len(w) - 1)
+                    summary.update(
+                        loo_min=leave_one_out.min(), loo_max=leave_one_out.max()
+                    )
+                rows.append(summary)
     save_table(out / "activation.tsv", pd.DataFrame(rows))
 
 
