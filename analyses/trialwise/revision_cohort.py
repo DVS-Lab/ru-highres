@@ -13,6 +13,7 @@ import pandas as pd
 
 from feat_queue import save_table
 from feedback import check
+from guess_film import score
 from guess_queue import validate
 from guessing_transfer import MEASURES
 from manuscript_stats import interval, tsv
@@ -118,7 +119,31 @@ def expanded_one(job):
     return participant(sub, batch, None, expanded)
 
 
-def main(review, original, out, workers):
+def shared_roster(subjects, available, scores):
+    """Apply observed six-run failures study-wide, retaining missing acquisitions."""
+    validate(scores, sorted(available))
+    support = scores.pivot(index=["subject", "roi"], columns="mode", values="coverage")
+    check(support["pattern"].equals(support["mean"]), "Inconsistent six-run masks")
+    passed = roster(scores[scores["mode"] == "pattern"])
+    return subjects - (available - passed)
+
+
+def rescore(job):
+    batch, sub = job
+    root = batch / "film24"
+    fresh = score(batch, root, sub)
+    old = tsv(root / f"{sub}.tsv")
+    keys = ["roi", "mode"]
+    for frame in (fresh, old):
+        validate(frame, [sub])
+    cols = ["coverage", "voxels", *MEASURES]
+    np.testing.assert_allclose(
+        fresh.sort_values(keys)[cols], old.sort_values(keys)[cols], atol=1e-7, rtol=0
+    )
+    return fresh
+
+
+def main(review, original, out, workers, six_run_screen=None):
     ext = review / "extension21"
     all_rsa = tsv(ext / "paired/rsa_participants.tsv")
     subjects = roster(all_rsa.query("model=='programmed'"))
@@ -127,6 +152,35 @@ def main(review, original, out, workers):
         "Review coverage before release",
     )
     out.mkdir(mode=0o700)
+    if six_run_screen is not None:
+        batch = six_run_screen
+        available = set(json.loads((batch / "participants.json").read_text()))
+        check(
+            len(available) == 19 and available <= set(all_rsa.subject),
+            "Unexpected roster",
+        )
+        # An excluded person may not even have enough voxels for scoring.
+        # Recompute every eligible pair from checked maps, never a partial group table.
+        pairs = sorted(subjects & available)
+        check(len(pairs) == 18, "Check available pairs")
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            scores = pd.concat(
+                pool.map(rescore, [(batch, s) for s in pairs]), ignore_index=True
+            )
+        subjects = shared_roster(subjects, set(pairs), scores)
+        check(
+            len(subjects) == 19 and len(subjects & available) == 17,
+            "Review six-run exclusions",
+        )
+        save_table(out / "guess.tsv", guess_summary(scores, subjects & available))
+        print(
+            "Study-wide six-run sensitivity:",
+            len(subjects),
+            "main,",
+            len(subjects & available),
+            "guessing",
+            flush=True,
+        )
     (out / "participants.json").write_text(json.dumps(sorted(subjects)))
     standard = select(all_rsa, subjects)
     main_task(review, original, out, subjects)
@@ -169,7 +223,12 @@ def guess_summary(frame, subjects):
     )
     result = []
     for (mode, roi), g in retained.groupby(["mode", "roi"]):
-        for k in MEASURES:
+        metrics = list(MEASURES)
+        if mode == "pattern" and "gain_map_r" in g:
+            metrics.append("gain_map_r")
+        if mode == "mean" and "gain_response" in g:
+            metrics.append("gain_response")
+        for k in metrics:
             result.append(
                 dict(
                     mode=mode,
@@ -227,9 +286,12 @@ if __name__ == "__main__":
     opt = cli.add_mutually_exclusive_group(required=True)
     opt.add_argument("--main", type=Path, nargs=2, metavar=("REVIEW", "ORIGINAL"))
     opt.add_argument("--guess", type=Path, nargs=2, metavar=("BATCH", "EXIT"))
+    cli.add_argument("--six-run-screen", type=Path, metavar="BATCH")
     cli.add_argument("--workers", type=int, default=4)
     a = cli.parse_args()
     if a.main:
-        main(*a.main, a.out, a.workers)
+        main(*a.main, a.out, a.workers, a.six_run_screen)
     else:
+        if a.six_run_screen:
+            cli.error("--six-run-screen requires --main")
         guessing(*a.guess, a.out)

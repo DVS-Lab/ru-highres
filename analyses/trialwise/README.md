@@ -1413,7 +1413,9 @@ original MATLAB log directories. GUESS is the padded guessing batch.
 ```bash
 umask 077
 "$PY" -B task_audit.py "$BEHAVIOR" "$SECOND" "$ORIGINAL" "$EXT" "$GUESS"
+"$PY" -B film_coverage.py "$REVIEW" "$ORIGINAL" "$GUESS" "$PRIVATE/coverage.tsv" --workers 4
 "$PY" -B revision_cohort.py "$OUT" --main "$REVIEW" "$ORIGINAL" --workers 4
+# Optional monitor for an uninterrupted guessing batch; stops on coverage holds.
 "$PY" -B revision_cohort.py "$OUT" --guess "$GUESS" "$GUESS/score.exit"
 ```
 
@@ -1425,6 +1427,16 @@ not a display-offset measurement. Saved fields cannot verify a color or
 shape that was never logged. Do not infer the acquisition script version
 from matching trial counts.
 
+Run the coverage audit after all fits exist. FEAT runs statistics only,
+with BET off and an absolute FILM threshold of zero, not FEAT's
+percentage-based preprocessing. Compare the registered field of view
+(a constant native volume mapped to the T1w functional grid), fMRIPrep
+mask, supplied positive-mean mask and positive residual variance at the
+same anatomical voxels. Check both motion models on the main runs.
+The four and six rows intersect runs within each person, never across
+people. A boundary on the registered grid does not establish why the
+slab moved or independently verify the registration.
+
 For inference, require at least 50% common four-run coverage in **each**
 of the four anatomical regions. Apply that retrospective decision once
 per participant, including behavior, the visual control, RSA, mean
@@ -1434,7 +1446,32 @@ Standard and expanded RSA use the same people and matched ROI sizes.
 The guessing check can start once participants.json is written. Use only
 current 24-term fits for available pairs on this roster; report missing
 acquisitions separately. Hold the release if six-run coverage needs
-review. Only guess.tsv is final; check process exits before use.
+review. The monitor requires a successful upstream scoring exit. Do
+not use its interim outputs as group results.
+
+After reviewing a hold and verifying all eligible individual scores
+exist, use a separate directory for a study-wide
+sensitivity analysis. Recompute all pairs eligible under the main-task
+screen from the checked 24-term maps and require agreement with every
+individual score. Do not use an incomplete group table. Exclude any
+participant failing the same four-region minimum on observed six-run
+support from **every** outcome. A missing secondary acquisition is not
+evidence of poor main-task coverage. Never select rosters by effect size.
+
+```bash
+"$PY" -B revision_cohort.py "$SENS" --main "$REVIEW" "$ORIGINAL" \
+  --six-run-screen "$GUESS" --workers 4
+```
+
+For slope-map repeatability, supply the roster from the same analysis.
+This recovers anterior masks missing from the original, more restrictive
+cache using the checked whole-slab maps. Omit neither the roster nor the
+coverage audit when reporting the revision. Use a new output directory.
+
+```bash
+"$PY" -B map_repeatability.py "$ORIGINAL" "$REVIEW" "$REPEAT" \
+  --roster "$OUT/participants.json" --workers 4
+```
 
 ### Four-region and matched guessing analyses
 

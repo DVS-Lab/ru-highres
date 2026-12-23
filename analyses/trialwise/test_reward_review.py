@@ -4,8 +4,25 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import map_repeatability as repeat
 from map_repeatability import slopes
 from reward_review import compare, contrasts, MEASURES, REGIONS, trends
+
+
+def test_append_only_checked_voxels_to_cached_maps(tmp_path, monkeypatch):
+    rows = pd.DataFrame({"run": [1, 1], "pe": [1, 2]})
+    cached = np.array([[5], [6]])
+    mask = np.array([True, False, True])
+    monkeypatch.setattr(repeat, "film_trials", lambda *args: [(rows, cached)])
+    monkeypatch.setattr(repeat, "voxels", lambda *args: mask)
+    monkeypatch.setattr(repeat, "trial_rows", lambda path, frame: frame)
+    monkeypatch.setattr(repeat, "patterns", lambda *args: np.array([[1, 2], [3, 4]]))
+    args = tmp_path, "affective", rows, 1
+    assert next(repeat.complete_runs(*args, None))[1] is cached
+    data = next(repeat.complete_runs(*args, (None, mask)))[1]
+    np.testing.assert_array_equal(data, [[5, 1, 2], [6, 3, 4]])
+    with pytest.raises(ValueError, match="Missing support"):
+        next(repeat.complete_runs(*args, (None, ~mask)))
 
 
 def test_region_specific_missingness_and_sign():

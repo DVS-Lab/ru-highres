@@ -6,7 +6,7 @@ import pytest
 from scipy.io import savemat
 
 from guessing_transfer import MEASURES
-from revision_cohort import REGIONS, guess_summary, roster, select
+from revision_cohort import REGIONS, guess_summary, roster, select, shared_roster
 from task_audit import audit_one, clock
 
 
@@ -98,3 +98,13 @@ def test_one_roster_and_no_missing_region_silently_dropped():
     assert results.query("metric=='held_out_auc'").reference.eq(0.5).all()
     with pytest.raises(ValueError, match="coverage"):
         guess_summary(both, set("abcd"))
+    # b fails a single region, d was already excluded, e has no secondary scans.
+    assert shared_roster(set("abce"), set("abcd"), both) == set("ace")
+    with pytest.raises(ValueError, match="Incomplete"):
+        shared_roster(set("abce"), set("abcd"), both.iloc[1:])
+    with pytest.raises(ValueError, match="Inconsistent"):
+        shared_roster(
+            set("abce"),
+            set("abcd"),
+            both.assign(coverage=both.coverage.where(both["mode"] == "pattern", 1.0)),
+        )
