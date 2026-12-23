@@ -1084,3 +1084,83 @@ paired points-minus-letters difference. This is an association with
 held-out pattern expression, not out-of-sample prediction of behavior;
 the choice regression uses both runs. Inspect constant-choice cases and
 residual degrees of freedom before interpreting the summaries.
+
+## Next choice and matched visual comparison
+
+Use the completed release and original logs, not interim subsets. Run from this
+directory in a private Linux environment as above. REVIEW is a new private
+directory. The mixed models require R (tested with 4.6.0, lme4 2.1-0, Matrix
+1.7-5); point R_LIBS_USER at an appropriate library. Retain the logs for
+optimizer, singularity and version checks. The three analysis jobs can run
+concurrently in tmux. The report reads only completed outputs.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=1
+export MPLBACKEND=Agg
+mkdir -p "$REVIEW/checks"
+python stay_events.py "$PROJECT" "$BEHAVIOR" "$REVIEW/events.tsv"
+for group in behavior imaging; do
+    for model in schedule rank adjusted order shape; do
+        target="$REVIEW/checks/${group}_$model"
+        Rscript --vanilla stay_glmm.R "$REVIEW/events.tsv" "$target" "$group" "$model" >"$target.log" 2>&1 &
+    done
+done
+wait
+python review_rsa.py "$BATCH" "$MAPS" "$REVIEW/rsa" --workers 6
+python review_nuisance.py "$BATCH" "$REVIEW/nuisance" --workers 5
+python review_summary.py "$REVIEW/rsa/participants.tsv" "$BATCH/cross-task/motion.tsv" \
+    "$REVIEW/checks" "$REVIEW/report"
+```
+
+- The dependent variable is repeating a deck on the immediately following
+  trial. No transitions across misses or runs. The schedule model uses
+  four categorical levels (points and programmed letter frequency). The
+  rank sensitivity uses retrospective count ranks for letters. These do
+  not measure subjective probabilities. Both games were played by everyone;
+  the imaging cohort is a subset, not an independent replication.
+- Fit a binomial logit model by Laplace approximation with game by level
+  and game-specific run and linear/quadratic position terms. Include random
+  participant and participant-game intercepts plus independent linear
+  slopes for point and letter level within participant. Inspect the logged
+  fallback sequence and the final random terms. The shape sensitivity
+  includes participant-game-level deviations; adjusted adds deck, previous
+  repetition, latency, exposure and letter identity. Order tests moderation
+  by starting game, not an independent effect of group.
+- The omnibus likelihood ratio compares models differing by the three
+  game-by-level coefficients (three-way interaction for order). High versus
+  low conditional odds ratios use Wald intervals, with Holm adjustment
+  across the three contrasts per fit. For order, use separate families for
+  the order-averaged logit contrasts and moderation. Rates integrate over
+  fitted random effects, average fitted probabilities within participant,
+  then across participants. Order rates set the sequence covariate to zero.
+  The participant profile check uses Hotelling's test on the three Helmert
+  contrasts of raw differences in stay rates: equal participant weight,
+  no covariates, approximate multivariate normality. Do not treat multiple
+  specifications as independent tests or select one by significance.
+- Re-extract unsmoothed percent-signal estimates from all four checked FILM
+  runs. Use the four-run intersection with positive signal and residual
+  variance in each region, including the saved visual V1/V2 mask. Verify
+  anatomical membership against released grids and scalar contrasts against
+  matched_rsa.tsv. The archived replay uses only original first-level Z maps
+  and the original non-subjective bins, not the revised schedule. Pooled
+  matrices average maps before correlation. Independent matrices compare
+  the first run of each game (rows) with the second (columns). No absolute
+  value, baseline subtraction, symmetrization or Fisher transform in the maps.
+- Within each game, average distinct levels only, subtract the shared
+  cross-game mean, then average the two scores or subtract letters from
+  points. Compare each ROI with visual cortex only on matched participants.
+  Holm families per model, coverage rule and estimator: eight paired
+  visual comparisons (four regions by two scores); four anatomical tests
+  per summary score; eight anatomical game-specific tests. Other rows are
+  descriptive. Keep the existing 80% coverage rule, 50%, all measured and
+  reduced-motion (80% coverage) checks separate. Missing tissue is not imputed.
+- The nuisance check holds OLS, task regressors and the original released
+  voxels constant. Verify baseline single-trial fits first. Compare adding
+  derivatives and squares of motion and derivatives, or omitting motion
+  outlier indicators alone. FD, nonsteady-state indicators, six combined
+  aCompCor terms and cosine drift stay in all models. Report paired
+  changes in RSA and bidirectional transfer (programmed minus belief shift);
+  Holm across regions per metric and comparison. These are not FILM refits.
+  Neither these checks nor the ROI sensitivities establish original exclusion
+  reasons, or isolate the effect of adding a fieldmap.
