@@ -49,7 +49,7 @@ def support(points, volume, rotations, offsets):
     return z, (z >= -0.5) & (z < volume.shape[2] - 0.5)
 
 
-def compare_registration(fixed, moving, brain, points, target, volume):
+def fit_epi(fixed, moving, brain):
     method = sitk.ImageRegistrationMethod()
     init = sitk.Euler3DTransform()
     init.SetCenter(
@@ -68,7 +68,11 @@ def compare_registration(fixed, moving, brain, points, target, volume):
     )
     method.SetOptimizerScalesFromPhysicalShift()
     method.SetInitialTransform(init, inPlace=False)
-    fitted = method.Execute(fixed, moving)
+    return method.Execute(fixed, moving)
+
+
+def compare_registration(fixed, moving, brain, points, target, volume):
+    fitted = fit_epi(fixed, moving, brain)
     direct = np.array([fitted.TransformPoint(pt) for pt in points])
     _, valid = support(direct, volume, np.eye(3)[None], np.zeros((1, 3)))
     return dict(

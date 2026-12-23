@@ -6,8 +6,26 @@ import pytest
 import SimpleITK as sitk
 
 from roi_audit import breakdown, map_rois, signals
+from slab_registration import prescription, static
 from slab_support import hmc, support
 from study_panels import slices
+
+
+def test_scanner_offset_is_not_head_displacement():
+    grid = np.zeros((9, 9, 5))
+    source = np.diag([1.0, 1.0, 2.0, 1.0])
+    base = nib.Nifti1Image(grid, source)
+    target = source.copy()
+    target[:3, 3] = [1, 0, 4]
+    moved = nib.Nifti1Image(grid, target)
+    assert prescription(base, moved) == pytest.approx((4, 0))
+    pts = np.array([[-3, -3, 0], [-3, -3, 3], [-3, -3, 4]])
+    np.testing.assert_array_equal(static(pts, moved)[1], [False, True, True])
+    np.testing.assert_allclose(static(pts, base)[0] - static(pts, moved)[0], 4)
+    # A rotation around the center changes angle but not signed offset.
+    target[:3, :3] = [[1, 0, 0], [0, 0, -2], [0, 1, 0]]
+    target[:3, 3] = [0, 8, 0]
+    assert prescription(base, nib.Nifti1Image(grid, target)) == pytest.approx((0, 90))
 
 
 def test_attribution_does_not_count_a_voxel_twice():

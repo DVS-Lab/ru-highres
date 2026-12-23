@@ -298,3 +298,31 @@ the first FD is displayed as zero and omitted from the mean when missing.
 The slice-center criterion is a geometric diagnostic, not a guarantee of
 interpolation quality or a participant exclusion rule. Separate motion
 and signal-quality checks are still needed.
+
+### Comparing the main and guessing slabs
+
+For complete six-series conversion manifests, run the following on the
+private host. Use new output directories. The first script reads scanner
+series order and compares raw and converted grids. The second plots matched
+brain-only sections. Repeat `--pair` with another subject and QC directory
+to add a joint comparison.
+
+```bash
+python slab_registration.py "$BATCH" "$GUESS" "$CONVERTED" "$SUB" "$QC"
+MPLBACKEND=Agg python registration_panels.py "$BATCH" "$GUESS" "$CONVERTED" \
+  "$PANELS" --pair "$SUB" "$QC"
+```
+
+In geometry.tsv, offset is the displacement of the scanner slab center
+along the first run's slice normal. The last_main_pose_fraction holds the
+final main-task head transform fixed and changes the grid; last_main_grid_fraction
+does the reverse. These are geometric scenarios, not estimates of missing
+signal. The pose term includes any residual registration error.
+
+In alignment.tsv, compare rigid EPI fits to the relative transform through
+T1w. A third path to the final run goes via the first guessing run. Each
+row uses the same interior voxels across paths for intensity correlation.
+Inspect those correlations alongside the median disagreement at ROI
+locations and the overlays: direct optimization can fail. The EPI checks
+test relative registration, not the absolute atlas placement. Neither
+script changes a transform, a mask or the participant roster.
