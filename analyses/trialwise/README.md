@@ -1300,6 +1300,52 @@ and cutoff=0 for all measured tissue; review the 50%, 80% and motion
 screens alongside it. The regional contrast subtracts anterior from
 ventral within participant before testing. No new searchlight inference.
 
+### Affective-reward transfer pilot
+
+The independent high/low guessing game provides affective reward:
+gain/loss feedback does not change which guess is better on the next
+trial. This is a separate question from choosing between games or
+paying for information. No postscan files are required.
+
+Use only the trusted historical single-trial archive containing Behavior,
+MVPA/data, guessinggame and cardtask. Use the original and extension
+batches above for checked events, task order, motion and ROI definitions.
+The new output directory must not exist. Run with the same thread limits.
+
+```bash
+umask 077
+python -B guessing_transfer.py "$ARCHIVE" "$BATCH" "$EXT" "$PRIVATE/guess" --workers 4
+```
+
+Restrict this pilot to the overlap with archived trial Z maps for all
+three games. Check the overlap against the intended cohort. Confirm
+common anatomical space before interpretation: matching grids alone
+cannot verify registration. The code checks log labels and onsets for
+guessing, run order and answered trial indices for both card tasks,
+point amounts, file order for the card games and first/last source
+volumes per run. Coverage here means finite, varying voxels across all
+six runs, not modern acquisition or brain-mask coverage. Do not mix
+these archived Z maps with new FILM estimates.
+
+Train on one guessing run at a time, adjusting gain versus loss for
+response side, response time and trial position. Omit neutral outcomes
+and misses. Evaluate gain/loss AUC on the other run. Separately transfer
+to points, unsigned belief change and programmed letter probability in
+both runs of each card game using the existing partial-correlation
+controls. Average folds within person and compare targets within person.
+Report the spatially centered ridge model separately from the signed
+ROI mean. Opposite training signs cancel in the mean model; report
+opposed_signs alongside its scores and retain all participants.
+
+Keep private.tsv on the analysis host. In group.tsv, gain_response and
+response_* are unflipped partial correlations, not cross-run predictions.
+holm_four covers four regions per metric and mode. associations.tsv asks
+a different question: do people with larger mean gain responses have
+larger card-game responses? Report the correlations and their paired
+differences with percentile intervals (10,000 participant resamples)
+and leave-one-out ranges. These are exploratory associations, not
+out-of-sample predictions of individual differences.
+
 ### Locating postscan files
 
 Use only trusted study directories, not whole home folders. The inventory
