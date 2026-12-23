@@ -35,7 +35,7 @@ def responses(times, onsets, durations):
     return integral(elapsed) - integral(elapsed - np.asarray(durations))
 
 
-def nuisance(path):
+def nuisance(path, *, volumes=326):
     info = json.loads(path.with_suffix(".json").read_text())
     table = pd.read_csv(path, sep="\t")
     components = [f"a_comp_cor_{i:02d}" for i in range(6)]
@@ -50,7 +50,7 @@ def nuisance(path):
     table.loc[0, FD] = 0
     cols = MOTION + [FD] + components + extra
     values = table[cols].to_numpy(float)
-    check(len(table) == 326 and np.isfinite(values).all(), "Invalid confounds")
+    check(len(table) == volumes and np.isfinite(values).all(), "Invalid confounds")
     return values, table[FD].to_numpy(), cols
 
 

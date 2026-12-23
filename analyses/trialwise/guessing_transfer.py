@@ -326,6 +326,10 @@ def run(root, original, extension, out, workers):
     with ProcessPoolExecutor(workers) as pool:
         results = pool.map(partial(worker, root=root), jobs)
         data = pd.DataFrame([row for group in results for row in group])
+    summarize(out, data)
+
+
+def summarize(out, data):
     save_table(out / "private.tsv", data)
     summary = []
     between = []

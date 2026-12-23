@@ -15,7 +15,7 @@ from estimates import eligibility
 from feedback import check
 
 
-def design(frame, events, out):
+def design(frame, events, out, *, volumes=326):
     names = [f"outcome_{i}" for i in events.trial]
     n = len(names)
     check(n >= 4 and list(frame.columns[:n]) == names, "Wrong trial order")
@@ -26,7 +26,7 @@ def design(frame, events, out):
     # FILM removes the temporal mean. Preserve trial units; rescale only nuisance columns.
     x = frame.drop(columns="intercept").to_numpy(float)
     x -= x.mean(axis=0)
-    check(len(x) == 326 and np.isfinite(x).all() and (x.std(axis=0) > 0).all(), "Invalid design")
+    check(len(x) == volumes and np.isfinite(x).all() and (x.std(axis=0) > 0).all(), "Invalid design")
     x[:, n:] /= x[:, n:].std(axis=0)
     k = x.shape[1]
     check(k < len(x) - 1 and np.linalg.matrix_rank(x) == k, "Rank-deficient design")

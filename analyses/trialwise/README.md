@@ -1346,6 +1346,62 @@ differences with percentile intervals (10,000 participant resamples)
 and leave-one-out ranges. These are exploratory associations, not
 out-of-sample predictions of individual differences.
 
+### Padded guessing-game batch
+
+Use the 19 complete guessing pairs in the 21-person main-task release.
+This is a scan-based intersection, not necessarily the original 19 or
+the archive pilot. Missing or short scans do not imply nonparticipation.
+Do not substitute archived Z maps. Stage into an unused private directory
+on the analysis host. Use the same fMRIPrep 26.0.0 container, validator,
+FSL and environment as for the padded cohort, including FS_LICENSE,
+TEMPLATEFLOW_HOME and FMRIPREP_IMAGE. Use absolute paths. ORIGINAL and
+EXT are the two checked main batches, REVIEW contains the original
+motion24 fits, BEHAVIOR contains the trusted guessing logs. Pick two
+eligible sentinels, one per main batch. Run from this directory with the
+adjacent fieldmap_pilot and shared evidence module available.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=2
+export BIDS ORIGINAL EXT REVIEW GUESS FIRST SECOND
+export SCRIPTS="$PWD" PY="$FSLDIR/bin/python"
+"$PY" -B ../fieldmap_pilot/guess_batch.py "$BIDS" "$ORIGINAL" "$EXT" "$REVIEW" "$GUESS" --sentinels "$FIRST" "$SECOND" --stage-only
+"$PY" -B guess_film.py "$GUESS" --behavior "$BEHAVIOR"
+nohup setsid nice -n 8 bash -c '
+  "$PY" -B -u "$SCRIPTS/../fieldmap_pilot/guess_batch.py" "$BIDS" "$ORIGINAL" "$EXT" "$REVIEW" "$GUESS" --sentinels "$FIRST" "$SECOND" --workers 3
+  rc=$?
+  echo "$rc" > "$GUESS/prep.exit"
+  exit "$rc"
+' </dev/null > "$GUESS/prep.log" 2>&1 &
+nohup setsid nice -n 8 bash -c '
+  "$PY" -B -u "$SCRIPTS/guess_queue.py" "$GUESS" "$GUESS/prep.exit" --workers 6
+  rc=$?
+  echo "$rc" > "$GUESS/score.exit"
+  exit "$rc"
+' </dev/null > "$GUESS/score.log" 2>&1 &
+```
+
+Only the two task-card runs enter each container. Stage the main anatomy
+read-only, recompute the TE2-based field, verify the original inputs and
+field, inspect both resampling reports, and check the 30-slice crop and
+shared T1w functional grid. Release the remaining queue after the first
+pair passes. If a sentinel *audit* needs repair, inspect both successful
+container exits first. Only after the launcher has stopped, --recheck
+re-audits the same two sentinels and releases untouched jobs. Use a new
+exit marker and log for a restart. Never reuse an incomplete FEAT folder.
+
+For 272 frames per run, estimate each answered feedback event including
+neutral (0.75 s) with unsmoothed whole-slab LS-A and FILM. Model decisions
+and misses separately. The decision duration includes the 0.5 s highlight
+after the response; use actual button latency for transfer. Add 18 motion
+terms to the standard six, retaining the other main-model nuisances.
+Use each person's intersection of all six fitted masks for each ROI and
+report partial coverage. Train and score as in the pilot, using percent
+signal PE maps for all games and the original counterbalanced order.
+Check jobs/*/status.json, film24/status.json and both exit codes. The
+watcher publishes interim.tsv by participant and group.tsv and
+associations.tsv only for complete paired scores. All outputs are private.
+
 ### Locating postscan files
 
 Use only trusted study directories, not whole home folders. The inventory
