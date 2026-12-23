@@ -1063,3 +1063,24 @@ python feedback_sensitivity.py "$BATCH" "$PRIVATE/inputs/matched_rsa.tsv" \
   person at a time, not one run. Holm adjustments are separate per metric,
   model, direction and sample across the four regions only. These analyses
   use the same data as the original comparisons and are exploratory.
+
+### Point-pattern expression and subsequent choice
+
+```bash
+python feedback_choice.py "$BATCH" "$PRIVATE/extension"
+```
+
+Use the same point-target ridge model. For a point scan, train on the
+other point scan. For each letter scan, score with both point models
+separately, standardize each output within the test run, then average and
+standardize again. No outcome of the subsequent choice enters training.
+For each participant, task and region, predict repeating the deck on the
+immediately following trial (no misses or run crossings) from that score.
+Fit a linear probability model with run, linear and quadratic trial,
+choice duration, linear and log exposure, previous repetition, FD and
+deck-by-outcome indicators. Include past-based probability and belief
+shift for letters. Report percentage points per within-run SD and the
+paired points-minus-letters difference. This is an association with
+held-out pattern expression, not out-of-sample prediction of behavior;
+the choice regression uses both runs. Inspect constant-choice cases and
+residual degrees of freedom before interpreting the summaries.

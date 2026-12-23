@@ -175,7 +175,7 @@ def transfer(arrays, masks, events, within):
     return records, diagnostics
 
 
-def participant(batch, sub, repeats, rng):
+def film_inputs(batch, sub):
     check(eligibility(batch / "jobs" / sub) == "ready", "Not QC released")
     with np.load(batch / "first-level/results" / sub / "grid.npz") as grid:
         masks = {roi: grid[roi] for roi in grid_rois(grid)}
@@ -194,6 +194,11 @@ def participant(batch, sub, repeats, rng):
                 else np.rint(10 * add_frequency(rows).programmed).astype(int).to_numpy()
             )
     check(sorted(r.scan.iloc[0] for r in events.values()) == [1, 2, 3, 4], "Check run order")
+    return arrays, masks, events, levels
+
+
+def participant(batch, sub, repeats, rng):
+    arrays, masks, events, levels = film_inputs(batch, sub)
     rsa = balance(arrays, masks, levels, repeats, rng)
     standard, base = transfer(arrays, masks, events, False)
     within, extra = transfer(arrays, masks, events, True)
