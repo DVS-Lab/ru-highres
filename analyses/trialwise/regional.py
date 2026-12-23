@@ -133,8 +133,8 @@ def run_model(path, audit, task, run, rows, grid, joint):
     return outcomes, w, code.sum(axis=0)
 
 
-def film_levels(folder, task, table, nvox):
-    result = []
+def film_trials(folder, task, table, nvox):
+    """Yield the checked event rows and unsmoothed ROI trial maps in run order."""
     for i in [1, 2]:
         f = folder / f"{task}_{i}.feat"
         rows = table[table.run == i]
@@ -147,6 +147,12 @@ def film_levels(folder, task, table, nvox):
         trial_rows(f / "trials.tsv", rows)
         data = np.load(f / "roi_psc.npy")
         check(data.shape == (len(rows), nvox) and np.isfinite(data).all(), "Invalid FEAT input")
+        yield rows, data
+
+
+def film_levels(folder, task, table, nvox):
+    result = []
+    for rows, data in film_trials(folder, task, table, nvox):
         result.append([data[rows.legacy_level == k].mean(axis=0) for k in LEVELS])
     return np.stack(result)
 

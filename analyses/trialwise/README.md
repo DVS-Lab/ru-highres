@@ -1016,3 +1016,50 @@ requiring any eye recordings. All figures, tables and inputs stay private.
   `holm_four` adjusts across four anatomical regions separately for each
   family, model, sample, direction and metric, not across all analyses.
   No folds, trials or voxels count as independent participants.
+
+### Figure 4 and transfer sensitivity
+
+Run after the archival replay and matched RSA above, with the same
+Nilearn environment and nltools mask as the archived Figure 3 analysis.
+No FEAT refits or new exclusions. Keep every output private.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python archive_magnitude.py "$PROJECT" "$MAPS" \
+  "$PRIVATE/MNI152_T1_2mm_brain_mask.nii.gz" "$PRIVATE/extension"
+python feedback_sensitivity.py "$BATCH" "$PRIVATE/inputs/matched_rsa.tsv" \
+  "$PRIVATE/extension" --repeats 2000 --seed 271828
+```
+
+- `magnitude_summary.tsv`: use the same masks, first-level runs and four
+  matching-level correlations as the archived magnitude notebook. Cross
+  the saved Z images versus the first four coefficient images with both
+  archived letter models. Verify unit contrasts and the first Z image
+  from each run against the Figure 3 cache. Unpaired t values are for
+  provenance only. Similar numbers cannot identify the submitted model.
+- `balance_summary.tsv`: begin with the programmed-frequency FILM RSA,
+  verifying the unmodified estimates. Within each participant and run
+  ordinal, draw as many trials per level in both games as the smallest
+  of the eight cells, without replacement within draws. Use identical
+  indices across regions. Average the four-level trend across draws per
+  person, then compute participant t intervals. Matching reduces precision;
+  it is not a test of the cause of an attenuation. An all-trial alternative
+  computes the mean spatial correlation across every cross-run trial pair
+  at each matching level, then fits an equal-level linear slope (change in
+  trial-pair r per level, not a correlation of correlations).
+- `transfer_summary.tsv`: the original bidirectional partial-r analysis
+  plus the chronological predictive probability for the observed letter
+  (`p_prior`, before updating, with one prior count per deck and letter).
+  This is an observer model, not a participant rating. Confirm the
+  original programmed and shift scores in each direction. In a second
+  specification, project out deck-by-letter indicators as well as the
+  original controls in each letter run. This removes all static pair
+  contrasts, including the schedule itself. Do not attempt to estimate
+  a programmed-frequency effect in this specification.
+- `design_summary.tsv`: mean residual target variance fractions relative
+  to centered totals, residual dimensions and signed target correlations
+  across letter runs. Low residual variation and anticorrelation limit
+  interpretation. Leave-one-out ranges in the group summaries omit one
+  person at a time, not one run. Holm adjustments are separate per metric,
+  model, direction and sample across the four regions only. These analyses
+  use the same data as the original comparisons and are exploratory.

@@ -76,15 +76,18 @@ def auc(scores, high):
     return ((ranks * high).sum(axis=1) - n * (n + 1) / 2) / (n * (len(high) - n))
 
 
-def evaluate(predictions, test):
-    # ACT has one output (points); ICT has two. Broadcast the points column
-    # against each ICT column, retaining the original direction of each scale.
-    continuous, binary = np.split(predictions, 2, axis=2)
-    adjusted = test.project[None] @ continuous.transpose(0, 2, 1)[..., None]
+def partial_r(predictions, y, project):
+    """Broadcast a single point target against each letter target, in either direction."""
+    adjusted = project[None] @ predictions.transpose(0, 2, 1)[..., None]
     adjusted = adjusted[..., 0].transpose(0, 2, 1)
     norm = np.linalg.norm(adjusted, axis=1)
     check((norm > 0).all(), "Constant prediction")
-    r = (adjusted * test.y).sum(axis=1) / norm
+    return (adjusted * y).sum(axis=1) / norm
+
+
+def evaluate(predictions, test):
+    continuous, binary = np.split(predictions, 2, axis=2)
+    r = partial_r(continuous, test.y, test.project)
     return np.stack([r, auc(binary, test.high)], axis=-1)
 
 
