@@ -1402,6 +1402,42 @@ Check jobs/*/status.json, film24/status.json and both exit codes. The
 watcher publishes interim.tsv by participant and group.tsv and
 associations.tsv only for complete paired scores. All outputs are private.
 
+### Four-region and matched guessing analyses
+
+Use the same host, absolute paths and environment. REVIEW must contain
+the completed extension21/paired tables and the historical pilot under
+extension21/guess-v3. Use fresh private directories for each output.
+
+```bash
+"$PY" -B reward_review.py "$REVIEW" "$PRIVATE/regions" --original "$ORIGINAL"
+nohup setsid nice -n 8 "$PY" -B -u reward_review.py "$REVIEW" "$PRIVATE/paired" \
+  --guess "$GUESS" "$GUESS/score.exit" </dev/null > "$PRIVATE/paired.log" 2>&1 &
+```
+
+regions.tsv compares all four anatomical regions, all six pairs and the
+equal-weight striatum minus hippocampus contrast. Apply each minimum
+coverage within person and region before forming differences. Keep the
+two motion models separate. The cross-task transfer score contrasts
+predictability and updating, not points versus letters. activation.tsv
+instead relates spatially averaged percent-signal trial estimates to
+targets within each run using the same partial-correlation controls.
+Compare points minus updating within participant between the two
+striatal regions. These retrospective tests are not preregistered.
+trends.tsv reports the four regions by two games for each binning
+scheme. The eight-test adjustment applies to a claim that any of those
+trends is present, not to every inference in the study. Do not select
+between binning schemes by significance.
+
+For guessing, compare both pipelines on the same participant IDs per
+region and mode. AUC is cross-run discrimination (chance .5), not an
+ICC. Compare paired changes against zero. Pipeline changes include
+preprocessing, grids, model and effect units. Do not attribute change
+to one step. descriptive.tsv is interim QC only; comparison.tsv requires
+all checked participants and a successful scoring exit. Report the
+paired differences between targets, not a difference of significance.
+Intervals and two-sided tests are pointwise. Define any joint claim
+and its family separately before interpreting the results.
+
 ### Locating postscan files
 
 Use only trusted study directories, not whole home folders. The inventory
