@@ -1203,3 +1203,55 @@ and the within-person change, not just which specification passes a
 threshold. Holm adjustment is over the four regions within each metric,
 model, direction and sample, not all variants. No automatic replacement
 of the original model or analysis sample.
+
+### Trialwise information and anterior coverage sensitivities
+
+Use the same events.tsv from stay_events.py, both completed FILM runs per
+game, the motion-transfer participant table and the programmed RSA table
+from review_rsa.py. Keep evidence.py from the sibling pupil directory
+available for its probability functions only; no eye measurements enter.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=1
+python -B update_events.py "$PROJECT" "$REVIEW/events.tsv" "$REVIEW/update-choice"
+for cohort in behavior imaging; do
+  Rscript --vanilla update_glmm.R "$REVIEW/update-choice/transitions.tsv" "$cohort" \
+    "$REVIEW/update-choice/$cohort.tsv" > "$REVIEW/update-choice/$cohort.log" 2>&1
+done
+python -B coverage_transfer.py "$BATCH" "$REVIEW/film24" \
+  "$REVIEW/motion-transfer/participants.tsv" "$REVIEW/rsa2/participants.tsv" \
+  "$REVIEW/coverage-transfer" --workers 4
+```
+
+Score each observed outcome before restricting to adjacent trials. Use
+independent uniform Dirichlet priors on category probabilities per deck;
+retain history across runs of the same game. Average the absolute change
+in posterior superiority probability over three deck pairs and four
+categories, in percentage points. Treat point amounts as category labels
+for this matched control, not as additional bonus questions. The GLMM
+tests game by within-person, within-game shift on next-choice repetition,
+controlling for reward amount or programmed frequency, letter identity,
+deck, exposure, preceding transition, latency, period and trial position.
+The interaction is a ratio of odds ratios per one percentage point.
+Check convergence and inspect the retained random effects in each log.
+Repetition does not measure bonus accuracy or the utility of information.
+
+Rebuild each participant's anatomical mask common to their own four runs.
+Check both decoder directions against released scores at 80% coverage
+and voxel counts against RSA. Compare 80%, 50% and all measured tissue;
+do not change other regions' eligibility. Use paired regional differences
+of the bidirectional predictability-minus-update contrast. A regional
+difference is not established by comparing two significance decisions.
+
+**Inference.** Following Rubin (2021, doi:10.1007/s11229-021-03276-4),
+tie adjustment to the claim. Report individual estimates, two-sided p
+values and pointwise intervals for distinct hypotheses. For an "any ROI"
+claim use the four-region Holm column; for any regional difference use
+holm_any_pair across all six pairs within the stated analysis. For a
+conjunction require every specified component in its intended direction;
+do not split alpha. Keep spatial correction for a search across locations.
+Report all models and cutoffs as overlapping sensitivity analyses, not
+independent replications or alternative routes to significance. Adjustment
+within one specification does not cover selection across specifications.
+These retrospective analyses are exploratory.
