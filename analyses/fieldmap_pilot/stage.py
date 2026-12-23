@@ -91,7 +91,8 @@ def estimate(phase, magnitude, work, echo):
     }
 
 
-def stage(bids, subject, target):
+def stage(bids, subject, target, *, tasks=TASKS):
+    check(tasks in (TASKS, ("card",)), "Unsupported task selection")
     check(re.fullmatch(r"sub-[a-zA-Z0-9]+", subject), "Invalid participant label")
     check(not target.resolve().is_relative_to(bids.resolve()), "Keep pilot outside raw data")
     check(not target.exists(), "Refusing to replace a previous pilot")
@@ -123,7 +124,7 @@ def stage(bids, subject, target):
         for f in (anat, sidecar(anat)):
             shutil.copyfile(f, out / "anat" / f.name)
         links = []
-        for task in TASKS:
+        for task in tasks:
             for run in ("01", "02"):
                 src = raw / "func" / f"{subject}_task-{task}_run-{run}_bold.nii.gz"
                 dst = out / "func" / src.name

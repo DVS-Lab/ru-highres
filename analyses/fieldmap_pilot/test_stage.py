@@ -66,6 +66,18 @@ def case(tmp_path, monkeypatch):
     return bids, sub, target, phase, mag
 
 
+def test_stages_only_guessing_pair(case):
+    bids, sub, target, _, _ = case
+    stage.stage(bids, sub, target, tasks=("card",))
+    out = target / "input" / sub
+    targets = {f"bids::{sub}/func/{sub}_task-card_run-{i:02}_bold.nii.gz" for i in (1, 2)}
+    meta = json.loads((out / "fmap" / f"{sub}_fieldmap.json").read_text())
+    assert set(meta["IntendedFor"]) == targets
+    assert len(list(out.glob("func/*bold.nii.gz"))) == 2
+    for f in out.glob("func/*bold.json"):
+        assert json.loads(f.read_text())["B0FieldSource"] == stage.FIELD_ID
+
+
 def test_stages_only_reward_runs_and_preserves_raw(case):
     bids, sub, target, phase, mag = case
     stage.stage(bids, sub, target)

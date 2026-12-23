@@ -37,6 +37,12 @@ jq -e '[.issues.issues[] | select(.severity=="error")] | length == 0' logs/valid
 mkdir derivatives work
 export APPTAINER_TMPDIR="$base/tmp"
 extra=()
+reuse=()
+if [[ -d "$base/anatomy" ]]; then
+  [[ -d "$base/anatomy/sub-$label/anat" && -s "$base/anatomy/dataset_description.json" ]]
+  extra+=(--bind "$base/anatomy:/anatomy:ro")
+  reuse+=(--derivatives smriprep=/anatomy)
+fi
 if [[ -n ${PADDED_BET:-} ]]; then
   [[ "$PADDED_BET" = /* && -x "$PADDED_BET" ]]
   extra+=(--bind "$PADDED_BET:/opt/ru-padding/bet:ro" --env PREPEND_PATH=/opt/ru-padding)
@@ -49,7 +55,7 @@ apptainer run --cleanenv --containall \
   --env TEMPLATEFLOW_HOME=/templateflow --env OMP_NUM_THREADS=8 \
   --env OPENBLAS_NUM_THREADS=1 --env MKL_NUM_THREADS=1 \
   --pwd /work "$image" /data /out participant \
-  --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
+  "${reuse[@]}" --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
   --output-spaces func T1w --nprocs "${RU_NPROCS:-16}" --omp-nthreads 8 --mem "${RU_MEM_MB:-40000}" \
   --random-seed 20261221 --stop-on-first-crash -w /work
 date -u

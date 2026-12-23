@@ -10,7 +10,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from stage import FIELD_ID, check, sidecar, write_json
+from stage import FIELD_ID, TASKS, check, sidecar, write_json
 
 
 def integrity(path, volumes):
@@ -45,7 +45,7 @@ def resampling(record, id_, readout):
     )
 
 
-def verify(base):
+def verify(base, *, guessing=False):
     from scipy.ndimage import binary_erosion
 
     check((base / "logs/pilot.exit").read_text().strip() == "0", "fMRIPrep not complete")
@@ -55,15 +55,17 @@ def verify(base):
     out = base / "derivatives" / sub
     wf = base / "work/fmriprep_26_0_wf" / (sub.replace("-", "_") + "_wf")
     report = out.with_suffix(".html").read_text()
+    tasks = ("card",) if guessing else TASKS
+    expected = {f"{sub}_task-{task}_run-{i:02}_bold.nii.gz" for task in tasks for i in (1, 2)}
     check(
-        report.count("Susceptibility distortion correction: FMB (fieldmap-based)") == 4,
+        report.count("Susceptibility distortion correction: FMB (fieldmap-based)") == len(expected),
         "Missing fieldmap-based summary in final report",
     )
     path = source / "fmap" / (sub + "_fieldmap.nii.gz")
     meta = json.loads(sidecar(path).read_text())
     series = sorted(source.glob("func/*_bold.nii.gz"))
     check(
-        len(series) == 4
+        {s.name for s in series} == expected
         and meta["B0FieldIdentifier"] == FIELD_ID
         and meta["Units"] == "Hz"
         and set(meta["IntendedFor"])
@@ -107,7 +109,7 @@ def verify(base):
         apply = wf / ("bold_apply_" + key.replace("-", "_") + "_wf")
         func = out / "func"
         n = nib.load(f).shape[-1]
-        check(n == 326, "Unexpected run length")
+        check(n == (272 if guessing else 326), "Unexpected run length")
         for space, node in (
             ("", "bold_native_wf/boldref_bold"),
             ("_space-T1w", "bold_anat_wf/resample"),

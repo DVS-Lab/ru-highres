@@ -9,7 +9,7 @@ esac
 
 # Fail closed if Nipype's corrected-reference command or slab geometry changes.
 [[ $# == 5 && "$3" == -f && "$4" == 0.20 && "$5" == -m ]]
-[[ "$1" =~ ^sub-[[:alnum:]]+_task-(affective|informative)_run-0[12]_space-run_boldref\.nii\.gz$ ]]
+[[ "$1" =~ ^sub-[[:alnum:]]+_task-(affective|informative|card)_run-0[12]_space-run_boldref\.nii\.gz$ ]]
 stem=${1%.nii.gz}
 [[ "$2" == "${stem}_brain.nii.gz" && "$FSLOUTPUTTYPE" == NIFTI_GZ ]]
 [[ $(fslval "$1" dim3) -eq 30 && $(fslval "$1" pixdim3) == 1.800* ]]

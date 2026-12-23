@@ -26,12 +26,12 @@ def check_crop(ref, extended, strip, first):
     check(np.array_equal(first, strip[:, :, 13:43]) and first.any(), "Wrong BET mask crop")
 
 
-def verify_padding(job):
+def verify_padding(job, *, tasks=TASKS):
     subject = job.name
     work = job / "work"
     flow = work / "fmriprep_26_0_wf" / (subject.replace("-", "_") + "_wf")
     expected = set()
-    for task in TASKS:
+    for task in tasks:
         for run in ("01", "02"):
             key = f"task-{task}_run-{run}"
             stem = f"{subject}_{key}_space-run_boldref"
