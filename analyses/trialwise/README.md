@@ -1255,3 +1255,66 @@ Report all models and cutoffs as overlapping sensitivity analyses, not
 independent replications or alternative routes to significance. Adjustment
 within one specification does not cover selection across specifications.
 These retrospective analyses are exploratory.
+
+### Separate recovery extension
+
+Keep the original cohort frozen. RECOVERY is a separate completed padded
+batch with the two additional participants. Use absolute paths; EXT must
+not exist. REVIEW is the directory two levels below BATCH holding
+events.tsv, rsa2, motion-transfer and coverage-transfer from the checks
+above. Use the same sourced FSL environment and Python as the earlier fits.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=2
+export BATCH RECOVERY REVIEW EXT
+nohup setsid nice -n 10 bash -c '
+  python -u -B extension_film.py "$BATCH" "$RECOVERY" "$REVIEW/events.tsv" "$EXT" --workers 8
+  rc=$?
+  echo "$rc" > "$EXT-film.exit"
+  exit "$rc"
+' </dev/null > "$EXT-film.log" 2>&1 &
+```
+
+After both design audits have finished and the first fits start, launch
+the second process from the same environment:
+
+```bash
+nohup setsid nice -n 10 bash -c '
+  python -u -B extension_scores.py "$REVIEW" "$EXT" "$EXT-film.exit" "$EXT/paired"
+  rc=$?
+  echo "$rc" > "$EXT-scores.exit"
+  exit "$rc"
+' </dev/null > "$EXT-scores.log" 2>&1 &
+```
+
+Check both exit files for zero and inspect individual logs. Fit only
+the additional runs; start the 24-term model after its matched baseline
+passes. Reuse the original checked scores, not archived estimates for
+the new participants. The scorer computes the original regional tests
+first (original.tsv), then runs pooled and independent RSA on standard
+FILM estimates, including V1/V2, and cross-task ROI transfer on both
+motion models. It requires complete subject, model, region and direction
+keys before producing regions.tsv and rsa_summary.tsv. Use sample=all
+and cutoff=0 for all measured tissue; review the 50%, 80% and motion
+screens alongside it. The regional contrast subtracts anterior from
+ventral within participant before testing. No new searchlight inference.
+
+### Locating postscan files
+
+Use only trusted study directories, not whole home folders. The inventory
+reads files without modifying them or extracting ZIPs. Write a new
+private index outside the scanned trees:
+
+```bash
+python -B postscan_inventory.py "$BEHAVIOR" "$BACKUP" --output "$PRIVATE/inventory.tsv"
+```
+
+The scan covers files up to 2 MiB with a MATLAB header or .mat suffix,
+plus small .mat members of ZIPs. It skips symlinks, resource forks and
+nested archives. Inspect unparsed files separately. Use hashes to find
+duplicate copies, not infer identities. Check participant and task order
+against the scanner logs and internal creation times. Practice can write
+the same twelve accuracy and difficulty values by name and shape as the
+bonus game; a filename or schema match alone does not establish timing.
+Validate the purchasing trial count and coding separately.

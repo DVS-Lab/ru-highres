@@ -148,6 +148,9 @@ def participant(sub, batch, maps):
                 for task in TASKS
             ]
             add(roi, scheme, a, b, coverage[roi] * (idx.sum() / masks[roi].sum()))
+    # Newly recovered participants have corrected fits but no archived first levels.
+    if maps is None:
+        return records
     with np.load(maps / f"{sub}.npz") as data:
         for roi in SOURCES:
             add(
