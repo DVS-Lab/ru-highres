@@ -62,3 +62,30 @@ workspace and independent review before changing those assertions.
 `verify_bids.py` reads only, and requires both assembled trees and the
 original archive. Run it without redirecting stdout to compare against an
 existing inventory without rewriting that inventory.
+
+## Reconcile archive membership
+
+Run the read-only inventory separately, with SciPy installed. Supply the
+raw behavioral directory (one numeric subdirectory per participant), the
+imaging participants.tsv from the indexed dataset next to its derivatives,
+and a new private output filename.
+
+```bash
+umask 077
+python audit_roster.py "$RU_ARCHIVED_PROJECT" "$BEHAVIOR" "$PARTICIPANTS" "$PRIVATE/roster.tsv"
+```
+
+The imaging roster is not proof of enrollment. Keep raw task logs, rank
+tables, converted runs, matching confounds, MRIQC records and FEAT design
+files separate. The union includes participants outside the imaging roster.
+Counts refer only to the specified archive and task models; zero matching
+files does not imply a failed scan or a documented exclusion.
+
+The two illustrative motion screens use the upper quartile plus 1.5
+interquartile ranges of archived fMRIPrep mean FD, either across available
+runs or across complete four-run participant averages within the roster.
+Blank means unavailable. Neither reproduces an original MRIQC FD/tSNR
+screen. Resolve discrepancies against enrollment records and original QC
+decisions before revising inclusion. Check task identity against logs and
+scanner chronology before reusing a run label, especially when the number
+of preceding series varies. Keep recovery candidates out of the release.
