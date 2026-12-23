@@ -1164,3 +1164,42 @@ python review_summary.py "$REVIEW/rsa/participants.tsv" "$BATCH/cross-task/motio
   Holm across regions per metric and comparison. These are not FILM refits.
   Neither these checks nor the ROI sensitivities establish original exclusion
   reasons, or isolate the effect of adding a fieldmap.
+
+### Paired FILM motion sensitivity
+
+Start from a **completed** release with the retained masked input, masks,
+mean volume, trial table and design for every FEAT run. Use the FSL
+environment above and an absolute, private output directory on a volume
+with room for a second set of fits. REFERENCE is the transfer.tsv from
+feedback_sensitivity.py. The two commands can run in separate detached
+sessions; start the scorer after the first status.json appears.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+nice -n 12 python -B -u film_motion.py "$BATCH" "$REVIEW/film24" --workers 9
+nice -n 12 python -B -u film_motion_transfer.py "$BATCH" "$REVIEW/film24" \
+  "$REFERENCE" "$REVIEW/motion-transfer" --watch
+```
+
+The new fit adds first differences (zero at the start of each run),
+squares and squared differences of the six rigid-body traces to the
+existing design. These are the same 24 terms as the OLS check, not 24
+extra terms. Verify that the original columns are numerically unchanged.
+Preserve FD, motion spikes, cosines, nonsteady-state and aCompCor terms,
+and fit the unsmoothed whole acquired slab with FILM. No preprocessing
+or reclassification of participants. Workers launch four seconds apart
+with the same memory and free-space admission checks as feat_queue.py.
+Inspect status.json and individual logs. Never reuse incomplete fits;
+stop and investigate failures before restarting the queue or watcher.
+
+The watcher rechecks the original bidirectional partial correlations and
+matches trials and ROI dimensions. Each new run must use the same FSL
+version and lose exactly 18 residual degrees of freedom. Each participant
+is scored after four checked runs. The final summary.tsv requires the
+entire original sample. Read programmed_minus_shift with train=both
+for the contrast of interest. Report both motion rules, uncertainty,
+and the within-person change, not just which specification passes a
+threshold. Holm adjustment is over the four regions within each metric,
+model, direction and sample, not all variants. No automatic replacement
+of the original model or analysis sample.

@@ -18,12 +18,22 @@ from pilot import MOTION, run_data
 from regional import LEVELS, contrasts
 
 
-def variants(frame):
+def motion24(frame):
     realign = frame[MOTION].to_numpy()
     deriv = np.diff(realign, axis=0, prepend=realign[:1])
+    extra = pd.DataFrame(
+        np.column_stack([deriv, realign**2, deriv**2]),
+        columns=[k + suffix for suffix in ("_d1", "_sq", "_d1_sq") for k in MOTION],
+        index=frame.index,
+    )
+    check(not frame.columns.intersection(extra.columns).size, "Already expanded")
+    return pd.concat([frame, extra], axis=1)
+
+
+def variants(frame):
     base = frame.to_numpy(float)
     yield "standard", base
-    yield "motion24", np.column_stack([base, deriv, realign**2, deriv**2])
+    yield "motion24", motion24(frame).to_numpy(float)
     # Removing spikes alone does not reproduce historical preprocessing.
     yield (
         "without_spikes",

@@ -145,6 +145,12 @@ def fit(batch, sub, task, run):
     np.testing.assert_allclose(ols, np.load(audit / f"{key}_lsa_betas.npy"), rtol=1e-6, atol=1e-6)
     nib.save(nib.Nifti1Image(y, obj.affine, obj.header), out / "filtered_func_data.nii.gz")
     del y
+    fit_stats(out, sub, task, run, events, x, ref, idx, mask, mean, excluded, start)
+
+
+def fit_stats(out, sub, task, run, events, x, ref, idx, mask, mean, excluded, start, **metadata):
+    """Run the stats stage on prepared inputs and publish only checked fits."""
+    key = f"{task}_{run}"
     (out / "absbrainthresh.txt").write_text("0\n")
     fs = Path(os.environ["FSLDIR"])
     cmd = [str(fs / "bin/feat"), "design.fsf", "-D", str(out), "-I", "1", "-stats"]
@@ -192,6 +198,7 @@ def fit(batch, sub, task, run):
         voxels_roi=len(idx[0]),
         dof=dof,
         seconds=round(time.monotonic() - start, 2),
+        **metadata,
     )
     tmp = out / "checked.tmp"
     tmp.write_text(json.dumps(report, indent=2) + "\n")
