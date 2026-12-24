@@ -212,12 +212,12 @@ def patterns(folder, indices, ref, pe):
     )
 
 
-def score(batch, root, sub):
-    original, model, ref, masks, coverage = main_rois(batch, sub)
-    common = np.logical_or.reduce(list(masks.values()))
+def checked_runs(batch, root, sub, original, model, ref, tasks):
+    """Check trial correspondence and physical support before extracting any features."""
+    common = np.ones(ref.shape, dtype=bool)
     runs = {}
     versions = set()
-    for task in ("card", *TASKS):
+    for task in tasks:
         target = None if task == "card" else targets(original, sub, task)
         for i in (1, 2):
             folder = (root if task == "card" else model) / sub / f"{task}_{i}.feat"
@@ -259,6 +259,15 @@ def score(batch, root, sub):
                 common &= np.isfinite(a) & (a > 0)
             runs[task, i] = folder, ev, pe
     check(len(versions) == 1, "Different FILM versions")
+    return runs, common
+
+
+def score(batch, root, sub):
+    original, model, ref, masks, coverage = main_rois(batch, sub)
+    runs, common = checked_runs(
+        batch, root, sub, original, model, ref, ("card", *TASKS)
+    )
+    common &= np.logical_or.reduce(list(masks.values()))
     # Re-extract the same physical voxels for all six runs, including partial ROIs.
     idx = np.where(common)
     data = {

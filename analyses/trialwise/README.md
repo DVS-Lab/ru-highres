@@ -1473,6 +1473,70 @@ coverage audit when reporting the revision. Use a new output directory.
   --roster "$OUT/participants.json" --workers 4
 ```
 
+### Matched feature pilot
+
+Run in the trialwise environment with FSLDIR set. Use the revised
+lower-motion main roster (ROSTER is the directory containing its
+participants.json). The guessing analysis is separate: intersect that
+roster with the complete guessing pairs. Both stages need fresh private
+directories. Store source data, caches and individual outputs on the
+private host. Export the absolute paths below and start from this directory.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+export ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=1
+export ORIGINAL REVIEW GUESS ROSTER CACHE OUTPUT LOG PY
+nohup setsid nice -n 8 bash -c '
+  "$PY" -B -u feature_inputs.py "$ORIGINAL" "$REVIEW" "$GUESS" "$ROSTER" "$CACHE" --workers 12 &&
+  "$PY" -B -u feature_transfer.py "$CACHE" "$OUTPUT" --workers 12
+  rc=$?
+  echo "$rc" > "$LOG.exit"
+  exit "$rc"
+' </dev/null > "$LOG" 2>&1 &
+```
+
+Check the exit code before use. The staging step validates trial identity,
+24-term FILM markers and grids, then extracts unsmoothed percent-signal
+maps. Intersect physical support across the four main runs; for guessing
+intersect all six, without making the secondary scans a main inclusion
+criterion. Each feature set uses the same folds and outcomes:
+
+- Train on one source run, test on both other-game runs, reversing the
+  direction for main tasks. For guessing train only on gain versus loss;
+  exclude neutral and missed trials. Score the other guessing run by AUC
+  and both main tasks by partial r. Average within participant first.
+- Baseline: two features, mean ventral and dorsal striatal activation.
+  Parcel means use the FSL 2 mm Harvard-Oxford 25% maximum-probability
+  atlases, split cortical labels at the midline, prefer named subcortical
+  structures to cortex, and require 30 common voxels per parcel.
+- Standardize voxels and fit PCA on training trials only. Fit ridge on
+  the first ten component scores. All ridge models use the number of
+  features as the penalty with training-only scaling.
+- For a sparse voxel set, bisect training trials in time. For each
+  adjusted target, keep the top 1% of voxels by the smaller absolute
+  half-sample correlation, requiring matching signs. Fit ridge on these
+  voxels. This is supervised within-run stability, not independent
+  run-to-run reliability.
+- Fit LASSO-PCR on all nondegenerate training PCs. Standardize each PC
+  and fix alpha at half the training-only zero-solution threshold per
+  target. Selection is sparse in components, not necessarily voxels.
+  This adaptation of [Wager et al.](https://doi.org/10.1056/NEJMoa1204471)
+  does not use their pain maps or establish a validated signature.
+
+summary.tsv contains within-person scores and paired changes from baseline,
+with exploratory pointwise intervals and tests. Inspect each target as
+well as the difference. A larger contrast need not mean better decoding.
+folds.tsv contains source-run estimates averaged over matching test runs.
+
+held_summary.tsv compares a separate leave-one-person-out model on
+parcels to the two means trained on the same other people. Pool trials
+of the corresponding source run from those people only, retaining labels
+present in at least 80% of training participants, imputing missing
+features with training means and refitting PCA and LASSO. The test person
+does not supply training examples. These folds share training participants;
+their summary is descriptive, without independent-sample p values.
+
 ### Four-region and matched guessing analyses
 
 Use the same host, absolute paths and environment. REVIEW must contain
