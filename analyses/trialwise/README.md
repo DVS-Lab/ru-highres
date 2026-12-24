@@ -1592,6 +1592,41 @@ coverage threshold is 50%; archived coverage uses finite varying tissue.
 descriptive.tsv is for monitoring only; matched.tsv requires successful
 completion and all expected archive matches. The archive must be mounted.
 
+### Spatial scale sensitivity
+
+After staging the matched feature pilot, use the same environment, cache
+and main roster. Supply a fresh private output directory. No guessing
+game maps enter this analysis.
+
+```bash
+"$PY" -B spatial_pooling.py "$ORIGINAL" "$REVIEW" "$CACHE" "$ROSTER" "$SCALES" --workers 6
+```
+
+Keep the anatomical ROI, trial estimates, voxel weights, run pairs and
+decoder penalty fixed. Separately in each of the four regions, replace
+each voxel with the mean of its in-region neighbors in the same 2 or 3 mm
+cube (including itself). Keep the original grid and also score the
+within-cube deviations alone. Average scores over all eight combinations
+of zero and half-cube offsets before computing participant contrasts.
+An isolated voxel contributes zero to the deviation map. The projection
+preserves trial means and does not mix tissue across ROI boundaries.
+
+Use programmed letter probabilities and points for the independent-run
+RSA. Correlate the equally weighted mean feedback pattern and the
+between-task difference pattern across early/late runs separately.
+For transfer, remove the regional mean per trial and use both directions,
+both information targets and the same run-specific controls as in the
+main analysis. Verify the unpooled means and confidence limits against
+the expanded RSA and motion-24 transfer tables before saving. The
+summary uses pointwise paired participant intervals and unadjusted tests.
+
+This exploratory check measures sensitivity to spatial pooling of fitted
+maps. Coarsening reduces effective feature count, even with fixed array
+shape. It does not simulate a different acquisition, reproduce the older
+study's processing, measure effective BOLD resolution or isolate the
+effect of slice acceleration. Detail can include stable anatomical,
+vascular and noise patterns as well as task effects.
+
 ### Locating postscan files
 
 Use only trusted study directories, not whole home folders. The inventory
