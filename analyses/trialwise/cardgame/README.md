@@ -137,3 +137,31 @@ Disjoint trials within a run share first-level estimation; they are not
 independent acquisitions. Order assignments and circular rotations are
 diagnostic references under exchangeability and stationarity assumptions,
 not evidence of randomized timing, habituation or causal mechanisms.
+
+## Main-task context checks
+
+These analyses use the full screened main-task roster, irrespective of
+CardGame availability. Use the same environment, a new private O with
+an empty export folder, W for the main-task release, GAP for the timing
+audit, and T2 and RU_DICOM_PREFIX for clock verification. Keep BLAS
+single-threaded. Run with Python:
+
+1. main_context.py reconstructs chronological order, both decoding
+   directions and the four physical pairs. Check against the prior
+   participant contrasts. In parallel, main_boundary.py targets refits the
+   original folds from the maps and checks all components. The optional
+   --resume flag reuses completed private fold tables in the same O only.
+2. Run main_boundary.py switch and main_boundary.py allruns separately.
+   Each matches early deletions to repeated later deletions of the same
+   answered count per run. Behavioral histories are preserved; nuisance
+   projections are recomputed. Only redraw controls with unidentified
+   behavioral targets. main_spacing.py verifies scan gaps, inspects
+   leave-one-trial support and omits each run and pair in turn.
+3. After all jobs succeed, run main_leverage.py then plot_context.py.
+   All estimates and logs stay private.
+
+The contrast in each ROI is points/probability minus points/updating;
+the regional contrast subtracts anterior hippocampus from ventral striatum.
+Never treat the overlapping folds as independent participants. Alternation
+does not distinguish task history from serial position, and the far pair
+necessarily includes the first and last scans.
