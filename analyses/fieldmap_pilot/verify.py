@@ -45,7 +45,7 @@ def resampling(record, id_, readout):
     )
 
 
-def verify(base, *, guessing=False, runs=(1, 2)):
+def verify(base, *, guessing=False, runs=(1, 2), spatial_only=False):
     from scipy.ndimage import binary_erosion
 
     check((base / "logs/pilot.exit").read_text().strip() == "0", "fMRIPrep not complete")
@@ -57,6 +57,14 @@ def verify(base, *, guessing=False, runs=(1, 2)):
     report = out.with_suffix(".html").read_text()
     tasks = ("card",) if guessing else TASKS
     check(runs == (1, 2) or (guessing and runs in ((1,), (2,))), "Invalid run selection")
+    frame_map = base / "spatial-only.json"
+    check(frame_map.exists() == spatial_only, "Unexpected spatial-only input")
+    if spatial_only:
+        manifest = json.loads(frame_map.read_text())
+        check(guessing and runs == (1, 2) and manifest["spatial_only"] is True,
+              "Unexpected gap audit")
+        indices = manifest["indices"]
+        check(len(indices) == 2, "Missing frame indices")
     expected = {f"{sub}_task-{task}_run-{i:02}_bold.nii.gz" for task in tasks for i in runs}
     check(
         report.count("Susceptibility distortion correction: FMB (fieldmap-based)") == len(expected),
@@ -110,7 +118,18 @@ def verify(base, *, guessing=False, runs=(1, 2)):
         apply = wf / ("bold_apply_" + key.replace("-", "_") + "_wf")
         func = out / "func"
         n = nib.load(f).shape[-1]
-        check(n == (272 if guessing else 326), "Unexpected run length")
+        if spatial_only:
+            kept = np.array(indices[int(key[-2:]) - 1])
+            check(
+                kept.shape == (n,) and kept.dtype.kind in "iu" and 200 < n < 272
+                and kept[0] == 0 and kept[-1] == 271 and np.all(np.diff(kept) > 0),
+                "Invalid spatial-only index",
+            )
+            hdr = json.loads((func / (stem + "_space-T1w_desc-preproc_bold.json")).read_text())
+            check(not hdr.get("SliceTimingCorrected", False) and "SliceTiming" not in info,
+                  "Interpolation across gaps")
+        else:
+            check(n == (272 if guessing else 326), "Unexpected run length")
         for space, node in (
             ("", "bold_native_wf/boldref_bold"),
             ("_space-T1w", "bold_anat_wf/resample"),

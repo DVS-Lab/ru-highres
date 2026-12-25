@@ -70,3 +70,43 @@ beside Behavior. The scripts assume the high-resolution study layout.
 
 Never use concatenated nonconsecutive frames as a regular series. A clock
 match is evidence of identity, not proof of absolute trigger timing.
+
+## Missing-frame sensitivity
+
+Use a fresh O with src, jobs, raw and export directories. Keep PREV pointed
+at the paired release; REC points to the single-run release with a verified
+clock audit. GAPMAIN is the completed anatomical job for MISSING_LABEL;
+ARCHIVE_FSL contains archived first-level folders. Put the current scripts
+and fieldmap run.sh and verify.py in O/src, first on PYTHONPATH. Use the
+same environment as single_qc.py, with capped numerical threads. Scripts
+expect this acquisition protocol, not arbitrary scanner layouts.
+
+1. Run gap_clock.py, gap_batches.py and gap_protocol.py (current and archive
+   separately). Check the actual design clocks, including fitted FEAT
+   metadata. Batch boundaries support a timing check, not absolute sync.
+   Run gap_main.py after the clock table. It holds target labels and image
+   data constant while changing the event sampling times.
+2. Launch gap_stage.py 0, then 1 and 2 once both frame maps exist. Save
+   actual return codes to target.exit, replay1.exit and replay2.exit in O.
+   The two controls use the first and middle paired-roster entries. Have
+   gap_queue.py wait for completion, verify padding, distortion correction
+   and no slice interpolation, then fit and score spatial replays. Complete
+   gap_estimate.py controls before the queue starts scoring. Run
+   gap_compare.py controls and gap_injection.py as separate checks.
+3. Use gap_support.py and review cropped overlays, original indices, clock
+   assignment, motion, full-mask fractions, intact windows and raw replay
+   errors. Repeat gap_estimate.py controls and spatial with --reml for
+   residual-likelihood covariance estimation. Only after manual review,
+   set REVIEWED_GAPS=yes for gap_summary.py. Run gap_order.py for paired
+   source comparisons and gap_plot.py for the private aggregate diagnostic.
+
+Spatial-only stacks are temporary inputs for geometric transforms. Do not
+feed them to ordinary FEAT, slice interpolation, temporal filters or a
+regular-sampling model. Only the rigid parameters are taken from their
+confound tables. The fit reconstructs acquisition times, drift and nuisance
+terms at retained observations. Its motion differences cannot see movement
+inside a gap. No missing response or voxel is imputed. Complete-run deletion
+after preprocessing can benefit from temporal interpolation before deletion;
+the separate raw replays assess that limitation. Agreement on maps is not
+evidence of stable decoder transfer. Always keep paired validation separate
+from single-source or incomplete-run sensitivities.

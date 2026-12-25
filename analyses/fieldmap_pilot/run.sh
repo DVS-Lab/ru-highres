@@ -38,6 +38,13 @@ mkdir derivatives work
 export APPTAINER_TMPDIR="$base/tmp"
 extra=()
 reuse=()
+spatial=()
+if [[ -f "$base/spatial-only.json" ]]; then
+  # Incomplete series: no interpolation across missing TRs. Never use the
+  # compact-index confounds or outputs as a regularly sampled time series.
+  jq -e '.spatial_only == true and (.indices | length == 2)' "$base/spatial-only.json"
+  spatial+=(--ignore slicetiming --dummy-scans 0)
+fi
 if [[ -d "$base/anatomy" ]]; then
   [[ -d "$base/anatomy/sub-$label/anat" && -s "$base/anatomy/dataset_description.json" ]]
   extra+=(--bind "$base/anatomy:/anatomy:ro")
@@ -55,7 +62,7 @@ apptainer run --cleanenv --containall \
   --env TEMPLATEFLOW_HOME=/templateflow --env OMP_NUM_THREADS=8 \
   --env OPENBLAS_NUM_THREADS=1 --env MKL_NUM_THREADS=1 \
   --pwd /work "$image" /data /out participant \
-  "${reuse[@]}" --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
+  "${reuse[@]}" "${spatial[@]}" --participant-label "$label" --notrack --fs-no-reconall --fs-license-file /opt/fs_license.txt \
   --output-spaces func T1w --nprocs "${RU_NPROCS:-16}" --omp-nthreads 8 --mem "${RU_MEM_MB:-40000}" \
   --random-seed 20261221 --stop-on-first-crash -w /work
 date -u
