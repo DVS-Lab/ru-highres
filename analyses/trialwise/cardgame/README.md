@@ -165,3 +165,30 @@ the regional contrast subtracts anterior hippocampus from ventral striatum.
 Never treat the overlapping folds as independent participants. Alternation
 does not distinguish task history from serial position, and the far pair
 necessarily includes the first and last scans.
+
+## Deck evidence and task order
+
+Use the same restricted environment and a fresh O. Set CONTEXT to the
+completed main-task context directory and DECK to the earlier deck-learning
+release containing schedule_draws.npy and export/strategy.tsv. Keep the
+pass2 helpers on PYTHONPATH. In this extension positive order differences
+mean ICT first minus ACT first (the reverse of the earlier context tables).
+
+1. Run `python learning_inputs.py evidence`, `python learning_inputs.py choice`
+   and `python learning_inputs.py neural` in parallel. These retain the
+   scheduled positions of misses, compare to previous replay/choice results
+   and validate original fold alignment before rebuilding second-run labels.
+2. After all three succeed, run `python learning_order.py describe` and
+   `python learning_order.py links` in parallel. Evidence is improvement over
+   uniform in estimating the three decks, not measured participant accuracy.
+   Sampling is chosen minus alternative expected improvement in modeled
+   comparison accuracy, centered on finite-deck replays of observed choices.
+   The two lead indices use only the first informative run. Prediction errors
+   use omitted participants. Inference does not treat trial pairs as people.
+3. Follow-up diagnostics: run `python learning_pairs.py localize`,
+   `python learning_pairs.py alternative` and `python learning_history.py`.
+   The max statistic covers each indicated comparison set, not the full
+   exploration. History replays change earlier letters, keeping later
+   choices, maps and exposures fixed; this is not a no-signal null.
+4. Run `python plot_learning.py /path/to/export` on the aggregate tables.
+   Keep all results outside version control, including figure outputs.
