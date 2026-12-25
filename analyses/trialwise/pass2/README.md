@@ -59,3 +59,21 @@ Check exit status and validate caches before resuming within one run.
 The primary statistical unit is a participant. Never export participant
 caches, trial rows, fitted objects, manifests, paths or rosters. Review the
 aggregate allowlist and the run-specific decisions before release.
+
+## Transfer stability follow-up
+
+Keep W read-only after the primary run, including its weak-signal simulations.
+Create a separate empty OUT directory with an export subdirectory, and set
+OUT in the environment. Use the same imports, capped threads and private
+permissions. Run bridge.py first, then stationarity.py and meaning.py. Never
+export the participant rows at the root of OUT. The aggregate tables belong
+in a private release's tables subdirectory. Run bridge_figure.py with that
+release directory as its one argument.
+
+The bridge aligns reverse folds by physical run, checks saved component
+scores and counts joint detection events in cached simulations. The timing
+check compares slopes using the same spatial metric within and across games;
+it does not assume a bound on ridge predictions. The candidate comparisons
+hold one game's target fixed. Within deck-letter cells programmed probability
+is constant, so the residual signed axis and negative shift are identical.
+These are retrospective checks, not independent tests of a selected axis.
