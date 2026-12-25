@@ -77,3 +77,23 @@ it does not assume a bound on ridge predictions. The candidate comparisons
 hold one game's target fixed. Within deck-letter cells programmed probability
 is constant, so the residual signed axis and negative shift are identical.
 These are retrospective checks, not independent tests of a selected axis.
+
+## Deck experience follow-up
+
+Reuse the frozen W and a new private OUT with export/. PREV points to
+the completed stability follow-up. Use the same imports and environment
+as above, with the current pass2 scripts first on PYTHONPATH. With
+single-threaded BLAS run deck_learning.py, deck_models.py and deck_timing.py
+independently. Each uses up to six workers. Run deck_strategy.py after
+learning and deck_replay.py after strategy (up to 18 workers on Linux).
+Run deck_ict.py before deck_reference.py. Validate exit codes before
+using outputs. Only reviewed aggregate tables go into the private release.
+Run deck_figure.py RELEASE to render from RELEASE/tables.
+
+The observer only sees earlier outcomes. Its forecast skill and ideal
+comparison accuracy are not participant reports. The replay conditions on
+the recorded choice sequence, regenerates finite shuffled decks and refits
+the observer and choice models. It tests an outcome-independent sampling
+account, not optimal play. Changing training direction is not a direct
+estimate of temporal change; use the fixed external-task reference as a
+separate sensitivity. Do not equate shared-run timing with learning.
