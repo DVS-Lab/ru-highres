@@ -110,3 +110,30 @@ after preprocessing can benefit from temporal interpolation before deletion;
 the separate raw replays assess that limitation. Agreement on maps is not
 evidence of stable decoder transfer. Always keep paired validation separate
 from single-source or incomplete-run sensitivities.
+
+## Comparing intact source runs
+
+Point PREV at the paired release and GAP at the timing sensitivity release.
+Use the original intact paired roster only, a fresh restricted O with an
+export directory, and the same single-thread numerical environment. Run
+source_order.py first to verify target folds, chronology and correspondence
+to the earlier source-specific scores. Then run these with Python:
+
+1. source_trials.py motion and source_trials.py time in parallel. Both
+   regenerate the fixed-mask baseline from the source maps and verify
+   component estimates against the earlier scores.
+2. After motion, run source_trials.py isolate and motion_alignment.py for
+   both-sided nuisance controls and lagged-motion sensitivity. After both
+   trial jobs run source_diagnostics.py for paired quality, attenuation and
+   within-run checks.
+3. source_schedule.py, source_stability.py and source_stability.py --contrast
+   can run independently after source_order.py. Retain successful outputs,
+   then use source_plot.py for the private figure.
+
+Changes are second minus first source, separately evaluated on the same
+target acquisitions. The task difference subtracts updating from points.
+Repeated splits are averaged within people, not additional observations.
+Disjoint trials within a run share first-level estimation; they are not
+independent acquisitions. Order assignments and circular rotations are
+diagnostic references under exchangeability and stationarity assumptions,
+not evidence of randomized timing, habituation or causal mechanisms.
