@@ -40,3 +40,33 @@ Do not resume into a different cohort or mix outputs from different inputs.
 Keep environment versions, file hashes and the analytic decision record with
 the restricted results. Do not interpret a transfer contrast as selective
 coding without inspecting both signs, source reliability and nuisance controls.
+
+## One-run recovery
+
+Use a fresh O and leave the paired batch immutable. SUB is the scanner-linked
+BIDS label, MAIN the verified main-task job, B the released main ROI batch,
+V its directory containing film24, PREV the paired analysis, and T2 the
+second scanner tree. OLD points to the historical main-task results directory
+beside Behavior. The scripts assume the high-resolution study layout.
+
+1. Convert only the verified extra series with dcm2niix (anonymized sidecar,
+   base name series, gzip) into O/convert. Record the command's actual return
+   code in O/convert.exit. Check identifiers, grid, protocol, nominal TR,
+   independent clocks and historical EV correspondence with recover_single.py.
+   This path is specific to an uninterrupted overlong fifth acquisition with
+   a later aborted restart; it is not a missing-volume repair.
+2. Run the fieldmap pilot run.sh on O/jobs/SUB with the numeric label, same
+   container, padding wrapper and template cache. Save its return code in
+   O/prep.exit. Source FSL's fsl.sh. Run single_qc.py with the current versions
+   of verify, padded_qc and guess_film on PYTHONPATH. Inspect the cropped
+   overlays before release. Single-run validation is opt-in. Never treat two
+   pieces of one scan as independent runs.
+3. For MISSING_LABEL (numeric), compare_exports.py compares T2, T and dated
+   SNAPSHOTS using instance numbers, UIDs and file hashes. search_copies.py
+   scans only colon-separated STUDY_SEARCH_ROOTS. clock_audit.py compares the
+   anchored MATLAB and DICOM clocks and quantifies gaps at original positions.
+   timing_control.py checks partial visual fit under both clock conventions
+   against alternative schedules, without selecting timing from brain effects.
+
+Never use concatenated nonconsecutive frames as a regular series. A clock
+match is evidence of identity, not proof of absolute trigger timing.

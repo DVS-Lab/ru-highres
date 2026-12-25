@@ -23,6 +23,8 @@ from decode_card import auc, fold, rotate, ridge, signflip  # noqa: E402
 from observer_card import adjacent, observer  # noqa: E402
 from guessing_transfer import guessing_trials  # noqa: E402
 from searchlight import predict  # noqa: E402
+from recover_single import align, build_events  # noqa: E402
+from clock_audit import windows  # noqa: E402
 
 
 def test_adjacency():
@@ -103,3 +105,38 @@ def test_holdout():
 
 def test_signs():
     assert signflip(np.array([1.0, 2.0, 3.0, 4.0])) == pytest.approx(2 / 16)
+
+
+def test_unique_run_assignment():
+    starts = np.arange(5) * 700.0
+    logs = np.r_[starts, 3350] + 90000
+    a, b = align(starts, logs)
+    np.testing.assert_allclose(a, 0)
+    assert np.argmin(b) == 4
+    with pytest.raises(ValueError):
+        align(starts, logs[[0, 1, 2, 3, 5, 4]])
+    with pytest.raises(ValueError):
+        align(starts, logs + [0, 0, 0, 0, 0, -12])
+    with pytest.raises(ValueError):
+        align(starts, logs + [0, 0, 0, 0, 5, 0])
+
+
+def test_missing_instance_keeps_clock():
+    d = pd.DataFrame(
+        dict(
+            lapse=[1, 0, 0],
+            decisionphase_onset=[0.0, 15.0, 40.0],
+            feedback_onset=[0.0, 20.0, 45.0],
+            outcome=[2, 3, 1],
+            RT=[0, 0.7, 0.5],
+        )
+    )
+    a = build_events(d)
+    assert a.trial_type.tolist() == ["missed_trial", "choice", "gain", "choice", "loss"]
+    assert a.onset.iloc[-1] == 45
+    frames = np.arange(1, 273)
+    assert windows(frames, d)["full10"] == 2
+    gap = windows(frames[frames != 11], d)
+    assert gap["full10"] == 1 and gap["loss"] == 1 and gap["win"] == 0
+    with pytest.raises(ValueError):
+        windows(np.r_[frames, 272], d)

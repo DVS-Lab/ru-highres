@@ -45,7 +45,7 @@ def resampling(record, id_, readout):
     )
 
 
-def verify(base, *, guessing=False):
+def verify(base, *, guessing=False, runs=(1, 2)):
     from scipy.ndimage import binary_erosion
 
     check((base / "logs/pilot.exit").read_text().strip() == "0", "fMRIPrep not complete")
@@ -56,7 +56,8 @@ def verify(base, *, guessing=False):
     wf = base / "work/fmriprep_26_0_wf" / (sub.replace("-", "_") + "_wf")
     report = out.with_suffix(".html").read_text()
     tasks = ("card",) if guessing else TASKS
-    expected = {f"{sub}_task-{task}_run-{i:02}_bold.nii.gz" for task in tasks for i in (1, 2)}
+    check(runs == (1, 2) or (guessing and runs in ((1,), (2,))), "Invalid run selection")
+    expected = {f"{sub}_task-{task}_run-{i:02}_bold.nii.gz" for task in tasks for i in runs}
     check(
         report.count("Susceptibility distortion correction: FMB (fieldmap-based)") == len(expected),
         "Missing fieldmap-based summary in final report",

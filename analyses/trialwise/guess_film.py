@@ -114,12 +114,13 @@ def main_rois(batch, sub):
     )
 
 
-def fit(batch, root, sub, run):
+def fit(batch, root, sub, run, *, single=False):
     start = time.monotonic()
     job = batch / "jobs" / sub
     check(
         json.loads((job / "status.json").read_text())["step"] == "complete"
-        and len(json.loads((job / "checks.json").read_text())["runs"]) == 2,
+        and set(json.loads((job / "checks.json").read_text())["runs"])
+        == {f"task-card_run-{i:02}" for i in ((run,) if single else (1, 2))},
         "Preprocessing not released",
     )
     func = job / "derivatives" / sub / "func"
