@@ -94,6 +94,21 @@ Do not reuse a partial cache without verifying its inputs.
   exploratory. Do not infer specialization from separate significance
   tests, nor reward selectivity from scalar contrasts with identical signs.
 
+### Expectedness comparison
+
+After the above stages, leave O pointing to the frozen transfer release.
+Set STR to the previous striatal comparison root, PRIOR to the regional
+release, and REVIEW to a new private directory with an empty export
+subdirectory. Run `python striatal_expectedness.py`. Both tasks and runs
+must be complete in both anatomical regions. Compare mean trial signal
+directly, then check scalar orientations from monetary training. Use log2
+pre-feedback probability (negative surprise), not updating. The interaction
+is the ACT minus ICT difference in ventral minus dorsal coupling.
+The change row subtracts the earlier updating-based contrast, preserving
+within-person dependence. Direct estimates use paired t intervals and
+sign flips; trained estimates use full deletion refits. Slope estimates
+are separate from partial correlations.
+
 ## Behavior-only intake
 
 Run `python behavior_intake.py --dry-run` with no private files. For a

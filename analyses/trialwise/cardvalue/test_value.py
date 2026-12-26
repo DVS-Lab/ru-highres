@@ -33,6 +33,28 @@ from design_support import audit  # noqa: E402
 from loso import refits, features, jack, source, card_auc, monetary_bank  # noqa: E402
 from loso_svm import predict, kernel_run  # noqa: E402
 from loso_scalar import score_scalar  # noqa: E402
+from striatal_expectedness import directions, interaction_cells  # noqa: E402
+
+
+def test_expectedness_and_updating_interactions_are_paired():
+    cells = np.array([[0.30, 0.20, -0.05], [0.10, 0.15, 0.04]])
+    z = np.broadcast_to(cells[None, :, :, None], (5, 2, 3, 6))
+    result = interaction_cells(z)
+    np.testing.assert_allclose(result["VS_task"], 0.10)
+    np.testing.assert_allclose(result["interaction"], 0.15)
+    np.testing.assert_allclose(result["interaction_using_update"], 0.29)
+    np.testing.assert_allclose(result["interaction_change"], -0.14)
+    with pytest.raises(ValueError):
+        interaction_cells(z[..., :-1])
+
+
+def test_scalar_direction_changes_when_a_training_donor_is_deleted():
+    w = np.array([4.0, -1.0, -1.0, -1.0, -0.5])
+    signs = directions(w)
+    assert signs[0, 0] == -1
+    assert signs[1, 0] == 1 and signs[1, 1] == -1
+    with pytest.raises(ValueError):
+        directions(np.zeros_like(w))
 
 
 def test_scalar_direction_is_learned_outside_the_test_person():
