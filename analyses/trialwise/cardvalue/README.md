@@ -1,0 +1,87 @@
+# Three-outcome monetary reference and behavioral intake
+
+This directory extends the trialwise workflow. Do not put any restricted
+inputs, outputs, release paths, rosters, plots or study notes in Git.
+The original gain-loss implementation remains unchanged.
+
+## Restricted stages
+
+Use the trialwise requirements and private environment from
+[followup](../followup/README.md) and [cardgame](../cardgame/README.md).
+Include this directory, followup, cardgame, pass2, trialwise, fieldmap_pilot
+and pupil on PYTHONPATH. Set O to a new private directory containing an
+empty export directory. W, CARD, G, H, BEHAV, PRIOR and MONEY refer to
+the corresponding read-only cache, source, study, log and follow-up roots.
+GAP and REC are the audited irregular and single-window recovery releases;
+LEARN is the earlier deck replay release. Use one BLAS thread per process.
+The compact release check expects each script's actual status in O under
+its basename with suffix .exit. Example from this directory in Bash:
+
+```bash
+umask 077
+stage() {
+    local status=0
+    test ! -e "$O/$1.exit" || return 1
+    python -B -u "$1.py" > "$O/$1.log" 2>&1 || status=$?
+    printf '%s\n' "$status" > "$O/$1.exit"
+    return "$status"
+}
+```
+
+Run `stage check_value` before other stages. Check successful exits before
+advancing. Independent stages: value_profile, design_support, legacy,
+choice_audit, value_location. After design_support run value_recovery.
+After the gates run value_score and then value_summary. The remaining
+stages value_verify, value_available and value_plot require the preceding
+outputs. Run value_release last. Inspect the restricted tables and failure
+counts before allowing only reviewed aggregates to leave the host. Keep
+the participant steps plot and all source rows on the host.
+
+- The original signed, unweighted decoder is an executable reference.
+  The new models condition on eligible source outcomes before centering
+  or scaling. Each training run assigns half its weight to each binary
+  class; non-neutral outcomes share positive weight equally for the
+  unsigned contrast. Standardized feature ridge penalty is feature count.
+  Fold AUC averages the two non-neutral comparisons. Equal weights do
+  not imply independent contrasts or validate an arousal interpretation.
+- Use two-run transfer with one row per person for primary comparisons.
+  Preserve the sign, report controls and both task components. Keep the
+  available-source estimator sensitivities separate from held-run checks.
+  Clock rotations are diagnostics, not randomized assignment. A nominal
+  association with an unstable reference does not identify a mechanism.
+- Design recovery simulates only target scores. Raw SD and residual SD
+  calibrations address different questions. Do not treat conditional
+  detection rates as a general power calculation or as observed data.
+- The fixed sphere is intersected with available ventral-mask voxels.
+  It is an approximate location check, not re-estimation of an old cluster.
+
+## Behavior-only intake
+
+Run `python behavior_intake.py --dry-run` with no private files. For a
+verified earlier study use `--intake PRIVATE_INPUT --output NEW_PRIVATE_OUTPUT`.
+The adapter expects coded, tab-separated tables. Never use names or dates.
+Do not pool studies. Reconstruct the older bins from original materials
+separately; this code does not assume which cut points were used.
+
+- events.tsv: study, person, task (ACT/ICT), scan (physical order), run
+  (within game), trial, side, deck (1-3), rt, state (shown, omission, miss),
+  display (actual shown symbol, blank otherwise), legacy_level (blank if
+  unknown). Preserve draw and omission flags in additional columns. A miss
+  has no deck; a scheduled omission after choice has a deck. The common
+  prior counts only delivered displays. Optional programmed is the design
+  probability for that outcome. Confirm the verified deck labels first.
+- Optional totals.tsv: person and correct count. Totals alone support
+  accuracy only. Without quiz answers, keep behavioral estimates separate
+  from human knowledge.
+- Optional answers.tsv: person, left, right, letter, answer and correct
+  (both deck indices). Full item grid required per person. With item data
+  require preference.tsv: person, resolved (ACT, ICT or verified none),
+  deck, display. Do not code an unknown resolution as none. An ICT reveal
+  before quiz updates only the pre-quiz history.
+- Report within-deck linear probability slopes on adjacent answered trials.
+  Quiz models predict left choices with oriented item effects, held-person
+  training-only standardization, fixed logistic penalty, paired log loss,
+  exposure and item-matched donor histories. Intervals delete a person
+  and refit the held-out pipeline. Inspect mistakes conditional on whether
+  history favors the objectively weaker deck. These are model comparisons,
+  not causal estimates. No scan files are needed.
