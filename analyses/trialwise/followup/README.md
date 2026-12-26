@@ -80,3 +80,15 @@ monetary run, evaluate the gain on the second, and conversely for train2.
 In random.tsv, subsets share the whole-VS whitening operator, so the
 reported contrasts can differ slightly from the separately whitened
 regional estimates. The subset distribution is not a spatial null test.
+
+## Within-person striatal comparison
+
+Use [Striatum.md](Striatum.md), a fresh private O with export/, PRIOR as
+above, and MONEY set to the independent monetary localizer output. Run
+`python striatum.py` (three workers) to reuse the frozen estimates. The
+script checks the complete region-by-task-by-run grid, prior summaries
+and the monetary comparison. In striatum.tsv use sample=main, method=ar,
+run=both and contrast=interaction for the primary ACT minus ICT difference
+of ventral minus dorsal slopes. The method=mean rows address a separate
+question about feedback levels. The smaller CardGame sample is only a
+reference. Render with `python plot_striatum.py /path/to/reviewed/export`.
