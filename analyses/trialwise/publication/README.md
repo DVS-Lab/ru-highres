@@ -42,3 +42,30 @@ individual inspection. The comparison checks both readings of tracked body
 text, Zotero codes and results, and the shared replacement image parts.
 It does not compare page layout. Keep text edits, source packages and all
 study-specific settings outside version control.
+
+## Aggregate panel set
+
+The optional renderer uses a separate directory for each frozen release and
+the signed cell export. Validate the latter against its external index first.
+Use a schedule JSON as above, with a palette object mapping each game to
+three verified deck colors in display order. The examples depict a left
+choice followed by a repeat in the first game and a right choice in the
+second. The arrow in the run illustration indicates a correlation.
+
+```sh
+python "$PUB/render_panels.py" --core "$CORE" --reward "$REWARD" \
+    --context "$CONTEXT" --forecast "$FORECAST" --cells "$CORRELATIONS" \
+    --schedule "$SCHEDULE" --group "$GROUP" --motion "$TERMS" \
+    --subset "$GLM_COHORT" --behavior "$CHOICE_COHORT" \
+    --figures "$FIGURES" --embed "$EMBED"
+```
+
+The command verifies release manifests and expects a single dated
+conventional-model export in the reward release. It uses named selectors,
+rejects missing or ambiguous cells, and leaves both directional off-diagonal
+blocks intact. Only unit self-correlations in pooled matrices receive a
+slash. Each cell carries the input record key as an SVG element ID.
+The export is editable SVG plus 600 ppi lossless RGB TIFF at 180 mm.
+The separately rasterized embedding files are for document assembly.
+Keep all production inputs, derived figures and document contents outside
+this checkout.
