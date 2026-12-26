@@ -218,3 +218,37 @@ should leave the restricted analysis environment.
    An order gap within ventral striatum in the final pair and a regional
    difference averaged over pairs are distinct estimands. The diagnostic
    labels are sensitivity analyses, not model selection or mediation.
+
+## Programmed versus experienced letter frequency
+
+Reuse the preceding environment, including the main task cache W, and set
+BRIDGE to the paired release with export/meaning.tsv and DECK to the
+deck-model release with export/models.tsv. Use a new private O with an
+empty export/ directory and restrictive permissions. Keep the cardgame,
+trialwise, pass2, fieldmap_pilot and pupil code on PYTHONPATH. Limit BLAS
+to one thread per process.
+
+1. Run `python probability_history.py` (6 workers) and
+   `python probability_transfer.py` (7 workers) independently. The latter
+   verifies the old marginal transfers and held-person scores and creates
+   participant-level scores.tsv and ranks.tsv in O. Do not publish them.
+2. After transfer completes run `python probability_ranks.py` (5 workers).
+   This verifies unshifted counts and scores before comparing them with
+   2,000 within-run point sequence rotations, shared across ROIs.
+3. Run `python plot_probability.py /path/to/export` on reviewed aggregate
+   tables. Keep the tables and plot outside the repository.
+
+P is the full schedule fraction, not the hazard given remaining cards.
+For each observed letter, c counts earlier occurrences in n prior draws
+from that deck across both ICT runs. Q = (c+1)/(n+4); E = c/n (1/4 when
+unseen). These are observer summaries, not reported participant beliefs.
+Compare each to P within person, keeping the same ACT data and update
+target U. The U term cancels in this direct comparison.
+
+The exploratory rank check compares ACT-trained readout values at two
+ICT trials from the same deck and run. Audit ties in Q or E among pairs
+with distinct P, but exclude them from both agreement and conflict sets.
+Tied predictions receive half credit. Pool pairs within person, then
+weight people equally. Rank the VS minus AH readout itself; this is not
+the difference of two regional concordance rates. Rotations diagnose
+timing sensitivity, not random assignment or independent replication.
