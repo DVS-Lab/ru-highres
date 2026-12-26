@@ -85,7 +85,8 @@ Do not reuse a partial cache without verifying its inputs.
   the adjusted version projects out guess, latency and scheduled linear
   and quadratic position from the entire monetary run, without labels.
   Balance outcomes within runs, runs within people and people equally.
-  The precomputed kernel uses no population scaling. Predict with training
+  Divide each kernel by the training-only mean diagonal so the penalty
+  is comparable across ROI sizes. Abort on nonconvergence. Predict with training
   support vectors only. Paired comparisons restrict evaluation to intact
   participants and keep other training donors fixed in deletion refits.
 - Intervals and approximate two-sided tests use full participant deletion

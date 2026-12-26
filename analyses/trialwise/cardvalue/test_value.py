@@ -56,15 +56,19 @@ def test_held_svm_uses_only_training_labels_and_matches_linear_libsvm():
     z, w, y = kernel_run(d, x, "GN", True)
     train = np.arange(len(y) - 6)
     test = np.arange(len(y) - 6, len(y))
+    rms = np.sqrt(np.sum(z[train] ** 2, axis=1).mean())
     expected = (
         SVC(kernel="linear", C=1.0, tol=1e-5)
-        .fit(z[train], y[train], sample_weight=w[train] / w[train].mean())
-        .decision_function(z[test])
+        .fit(z[train] / rms, y[train], sample_weight=w[train] / w[train].mean())
+        .decision_function(z[test] / rms)
     )
     y[test] = np.nan
     w[test] = np.nan
     actual = predict(z @ z.T, y, w, train, test)
     np.testing.assert_allclose(expected, actual, atol=1e-5)
+    np.testing.assert_allclose(
+        predict(1000 * (z @ z.T), y, w, train, test), actual, atol=1e-5
+    )
 
 
 def test_new_person_retraining_excludes_held_and_deleted():

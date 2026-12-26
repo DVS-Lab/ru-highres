@@ -30,12 +30,19 @@ def kernel_run(d, x, key, adjust):
 
 def predict(gram, y, w, indices, test):
     w = w[indices]
-    model = SVC(kernel="precomputed", C=1.0, tol=1e-5)
-    model.fit(gram[np.ix_(indices, indices)], y[indices], sample_weight=w / w.mean())
-    return (
-        gram[np.ix_(test, indices[model.support_])] @ model.dual_coef_[0]
-        + model.intercept_[0]
+    # Give C a common scale across ROI sizes without inspecting the test data.
+    scale = gram[indices, indices].mean()
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("Degenerate training kernel")
+    model = SVC(kernel="precomputed", C=1.0, tol=1e-5, max_iter=500000)
+    model.fit(
+        gram[np.ix_(indices, indices)] / scale, y[indices], sample_weight=w / w.mean()
     )
+    if model.fit_status_:
+        raise ValueError("Nonconverged SVM")
+    return (gram[np.ix_(test, indices[model.support_])] / scale) @ model.dual_coef_[
+        0
+    ] + model.intercept_[0]
 
 
 def metrics(guess, labels, tasks):
