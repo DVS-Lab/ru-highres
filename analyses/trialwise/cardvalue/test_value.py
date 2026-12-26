@@ -32,6 +32,21 @@ from decode_card import fold  # noqa: E402
 from design_support import audit  # noqa: E402
 from loso import refits, features, jack, source, card_auc, monetary_bank  # noqa: E402
 from loso_svm import predict, kernel_run  # noqa: E402
+from loso_scalar import score_scalar  # noqa: E402
+
+
+def test_scalar_direction_is_learned_outside_the_test_person():
+    sample = []
+    for i in range(8):
+        d, _ = cards(i)
+        x = np.where(d.outcome == 3, 1.0, -1.0)[:, None]
+        if i == 0:
+            x = -x
+        sample.append((i, {}, [(d, [x])]))
+    estimates = score_scalar(sample, "GN")
+    assert estimates.shape == (8, 9)
+    assert not estimates[0].any()
+    assert (estimates[1:] == 1).all()
 
 
 def test_held_svm_uses_only_training_labels_and_matches_linear_libsvm():

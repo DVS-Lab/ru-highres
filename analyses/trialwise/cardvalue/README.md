@@ -59,7 +59,9 @@ the participant steps plot and all source rows on the host.
 
 Use the same locked inputs and set FSLDIR to the checked FSL installation.
 Run `stage loso_inputs` with the gap and recovery modules available, then
-`stage loso` and `stage loso_svm`. Run `stage loso_plot` after both.
+`stage loso`, `stage loso_scalar` and `stage loso_svm`. Run `stage loso_plot`
+after these. The scalar check adjusts the unlabeled held monetary run for
+guess, latency and linear and quadratic scheduled position before scoring.
 The first stage samples existing FILM maps and applies the archived
 adjacent-AR operator to additional monetary sites. It checks archived
 native overlaps and records extra input manifests under O/aligned.
