@@ -30,6 +30,61 @@ from value_summary import differences, pair  # noqa: E402
 from value_recovery import simulate_run  # noqa: E402
 from decode_card import fold  # noqa: E402
 from design_support import audit  # noqa: E402
+from loso import refits, features, jack, source, card_auc, monetary_bank  # noqa: E402
+from loso_svm import predict, kernel_run  # noqa: E402
+
+
+def test_held_svm_uses_only_training_labels_and_matches_linear_libsvm():
+    from sklearn.svm import SVC
+
+    d, x = cards()
+    z, w, y = kernel_run(d, x, "GN", True)
+    train = np.arange(len(y) - 6)
+    test = np.arange(len(y) - 6, len(y))
+    expected = (
+        SVC(kernel="linear", C=1.0, tol=1e-5)
+        .fit(z[train], y[train], sample_weight=w[train] / w[train].mean())
+        .decision_function(z[test])
+    )
+    y[test] = np.nan
+    w[test] = np.nan
+    actual = predict(z @ z.T, y, w, train, test)
+    np.testing.assert_allclose(expected, actual, atol=1e-5)
+
+
+def test_new_person_retraining_excludes_held_and_deleted():
+    a = np.random.default_rng(0).normal(size=(9, 4, 8))
+    train = np.arange(len(a)) < 7
+    for i in range(len(a)):
+        fit = refits(a, i, train)
+        altered = a.copy()
+        altered[i] = np.nan
+        np.testing.assert_allclose(refits(altered, i, train), fit)
+        for j in range(-1, len(a)):
+            subset = [k for k in range(7) if k != i and k != j]
+            np.testing.assert_allclose(fit[j + 1], a[subset].mean(0))
+    x = np.broadcast_to(np.arange(9)[:, None], (9, 10))
+    from scipy.stats import t
+
+    assert jack(x)["high"] == pytest.approx(
+        4 + t.ppf(0.975, 8) * np.arange(9).std(ddof=1) / 3
+    )
+
+
+def test_shared_pattern_and_schedule_guard():
+    d, x = cards()
+    x[:, 0] += 50 * (d.outcome == 3)
+    valid = np.arange(16) != 4
+    z = features(x, valid, False)
+    np.testing.assert_allclose(z.sum(1), 0, atol=1e-12)
+    assert not z[:, 4].any()
+    np.testing.assert_allclose(features(x, valid, True)[:, 0], x[:, valid].mean(1))
+    template = source(d, z, "GN", 0)
+    z[d.trial <= 9, :] = 12345
+    np.testing.assert_allclose(source(d, z, "GN", 0), template)
+    bank = monetary_bank([(d, [x])], 0, [None, 0])
+    assert card_auc(d, x @ bank[0], "GN") == 1
+    np.testing.assert_allclose(bank[4], source(d, x, "GN", 0))
 
 
 def cards(seed=1):

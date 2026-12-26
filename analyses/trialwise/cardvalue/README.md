@@ -55,6 +55,42 @@ the participant steps plot and all source rows on the host.
 - The fixed sphere is intersected with available ventral-mask voxels.
   It is an approximate location check, not re-estimation of an old cluster.
 
+## New-person extension
+
+Use the same locked inputs and set FSLDIR to the checked FSL installation.
+Run `stage loso_inputs` with the gap and recovery modules available, then
+`stage loso` and `stage loso_svm`. Run `stage loso_plot` after both.
+The first stage samples existing FILM maps and applies the archived
+adjacent-AR operator to additional monetary sites. It checks archived
+native overlaps and records extra input manifests under O/aligned.
+Do not reuse a partial cache without verifying its inputs.
+
+- Fixed FSL 2 mm sites: bilateral Harvard-Oxford maxprob 25% caudate,
+  putamen, accumbens and hippocampus; also test separate structures,
+  original subdivisions and visual reference. Use the closest native
+  voxel center after transformation within 2.5 mm. Atlas sites can
+  share a sample. No spatial smoothing, supervised registration, or
+  empirical feature selection. Zero after spatial demeaning represents
+  unavailable sites; use a separate scalar model for regional averages.
+- Fit weighted adjusted contrast templates excluding the test person,
+  then rank monetary outcomes and evaluate frozen transfer. Template
+  spatial vectors have unit norm per run; average runs within person
+  then people. For the intact-source alternative only the training bank
+  changes. The task-identity control can use stimulus and run differences.
+  Same-position block exclusion is a sensitivity, not random assignment.
+- A separate fixed linear LIBSVM sensitivity compares held-person and
+  held-run performance with matched features. Both versions center runs;
+  the adjusted version projects out guess, latency and scheduled linear
+  and quadratic position from the entire monetary run, without labels.
+  Balance outcomes within runs, runs within people and people equally.
+  The precomputed kernel uses no population scaling. Predict with training
+  support vectors only. Paired comparisons restrict evaluation to intact
+  participants and keep other training donors fixed in deletion refits.
+- Intervals and approximate two-sided tests use full participant deletion
+  and retraining, not independent folds. Secondary comparisons are
+  exploratory. Do not infer specialization from separate significance
+  tests, nor reward selectivity from scalar contrasts with identical signs.
+
 ## Behavior-only intake
 
 Run `python behavior_intake.py --dry-run` with no private files. For a
