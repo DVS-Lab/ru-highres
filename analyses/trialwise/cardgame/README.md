@@ -192,3 +192,29 @@ mean ICT first minus ACT first (the reverse of the earlier context tables).
    choices, maps and exposures fixed; this is not a no-signal null.
 4. Run `python plot_learning.py /path/to/export` on the aggregate tables.
    Keep all results outside version control, including figure outputs.
+
+## Final-pair mechanism diagnostics
+
+Use the same private environment with a fresh O and empty export directory.
+Set PREV to the deck-evidence release and CARD to the three-task release
+containing betas.tsv. No participant-level inputs or intermediate scores
+should leave the restricted analysis environment.
+
+1. Run `python late_models.py surprise`, `python late_models.py habituation`
+   and `python late_models.py valuation` in parallel. These verify both
+   directions of the original physical pair estimates before reporting
+   changes. Run `python late_behavior.py response` and
+   `python late_behavior.py choices` independently.
+2. Run `python late_surprise.py` after the surprise and habituation jobs.
+   It rotates only the component of surprise orthogonal to both targets,
+   holding its length and their correlations fixed. This is a geometric
+   benchmark, not a randomized-trial null.
+3. After step 1 run `python late_summary.py` and `python late_overlap.py`
+   in parallel. After overlap run `python late_letters.py`. Compare prior
+   observations of a letter across decks with those in its specific deck.
+   The cumulative log count and modeled surprise are algebraically linked;
+   do not interpret them as independent measures of a subjective state.
+4. Run `python plot_late.py /path/to/export` on the aggregate tables.
+   An order gap within ventral striatum in the final pair and a regional
+   difference averaged over pairs are distinct estimands. The diagnostic
+   labels are sensitivity analyses, not model selection or mediation.
