@@ -62,3 +62,21 @@ Use `python plot_followup.py /path/to/reviewed/export` for the figure.
 - Files outside export/ can contain participant information. In particular,
   never publish the intermediate participant tables, cached draws, script
   paths or individual predictions.
+
+## Independent monetary localizer
+
+Use [A3.md](A3.md) and a fresh private O with export/ as above. Set PRIOR
+to the preceding follow-up output containing slopes.tsv and cells.tsv.
+Run `python localizer.py` (17 single-thread workers). The two monetary
+runs select the highest third of VS coefficients after position adjustment;
+the four independent main runs provide the test slopes. The script verifies
+the original monetary fits and A1 anatomical fits before exporting.
+
+Run `python plot_localizer.py /path/to/reviewed/export` for the figure.
+In comparison.tsv, gain means localized minus full anatomical VS; ar and
+film are adjusted slopes, while level is the mean feedback coefficient for
+the indicated task. In reliability.tsv, train1 means select on the first
+monetary run, evaluate the gain on the second, and conversely for train2.
+In random.tsv, subsets share the whole-VS whitening operator, so the
+reported contrasts can differ slightly from the separately whitened
+regional estimates. The subset distribution is not a spatial null test.
