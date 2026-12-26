@@ -34,6 +34,53 @@ from loso import refits, features, jack, source, card_auc, monetary_bank  # noqa
 from loso_svm import predict, kernel_run  # noqa: E402
 from loso_scalar import score_scalar  # noqa: E402
 from striatal_expectedness import directions, interaction_cells  # noqa: E402
+from striatal_history import history, held as predict_run, new_person, scores  # noqa: E402
+
+
+def test_history_counts_only_prior_displays_and_distinguishes_decks():
+    d = pd.DataFrame(
+        dict(
+            run=[1, 1, 1, 2, 2],
+            trial=[1, 3, 5, 1, 2],
+            deck=[1, 2, 1, 1, 1],
+            outcome=list("DDDDK"),
+            exposure=[0, 0, 1, 2, 3],
+            programmed=[0.4, 0.3, 0.4, 0.4, 0.3],
+            p_prior=[0.25, 0.25, 0.4, 0.5, 1 / 7],
+            shift_pp=0.0,
+        )
+    )
+    d["surprise_bits"] = -np.log2(d.p_prior)
+    result = history(d)
+    np.testing.assert_allclose(result.C, np.log2([1, 1, 2, 3, 1]))
+    np.testing.assert_allclose(result.F, np.log2([1, 2, 3, 4, 1]))
+    np.testing.assert_allclose(result.O, np.log2([1, 2, 2, 2, 1]))
+    np.testing.assert_allclose(result.gap, [0, 1, 1, 0, 0])
+    np.testing.assert_allclose(result.L, np.log2([0.25, 0.25, 0.4, 0.25, 0.2]))
+    pd.testing.assert_frame_equal(history(d.iloc[:3]), result.iloc[:3])
+
+
+def test_history_gap_is_a_paired_difference_not_a_correlation_of_differences():
+    v = np.arange(8.0)
+    p = np.eye(8) - 1 / 8
+    np.testing.assert_allclose(scores(p, v, np.column_stack([v, -v])), [1, -1, 2])
+
+
+def test_history_models_recover_known_signals_and_exclude_both_runs():
+    rng = np.random.default_rng(19)
+    data = []
+    for i in range(7):
+        runs = []
+        for _ in range(2):
+            x = rng.normal(size=(28, 2))
+            y = x @ np.array([[1.0, 3.0, -2.0], [2.0, 4.0, -2.0]])
+            runs.append((x, y if i else -y))
+        data.append(runs)
+    np.testing.assert_allclose(predict_run(*data[1]), 1.0)
+    estimates = new_person(data)
+    np.testing.assert_allclose(estimates[0], -3.0)
+    np.testing.assert_allclose(estimates[1:, 1], 1.0)
+    assert (estimates[1:, 0] < 1).all()
 
 
 def test_expectedness_and_updating_interactions_are_paired():

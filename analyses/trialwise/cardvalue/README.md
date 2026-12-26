@@ -109,6 +109,35 @@ within-person dependence. Direct estimates use paired t intervals and
 sign flips; trained estimates use full deletion refits. Slope estimates
 are separate from partial correlations.
 
+### Deck history and letter repetition
+
+Reuse O, PRIOR, W, CARD and REVIEW (the completed expectedness check).
+Use a fresh owner-only HIST with an empty export directory. Include the
+earlier cardgame and pass2 modules on PYTHONPATH. The following modes are
+independent; limit BLAS to one thread per worker:
+
+```bash
+for mode in correlations native prediction replay sensitivity shared; do
+    python -B striatal_history.py "$mode"
+done
+```
+
+History uses prior delivered letters only. E is log2 of the add-one deck
+forecast, P log2 programmed frequency, p raw frequency, F log2 of one plus
+prior letter count over all decks, C the same count in the chosen deck,
+L the log forecast reset each run. R includes first presentation in the
+run and log scheduled lag for a letter. Never interpret E and C as
+separate learning mechanisms after conditioning on deck exposure.
+
+Report VS, DS and paired VS minus DS. Compare conditional associations
+directly. Native models preserve the previous time-series and trial-map
+controls. Prediction uses run-conditioned unit-length residuals and
+reports proportional error reduction over zero, including prediction of
+the regional difference itself. First and second refer to the test run.
+Shared models hold out both runs of each participant and refit on each
+participant deletion. Replaying earlier finite lists conditions on fixed
+choices and later brain signals; it is not a randomization test of learning.
+
 ## Behavior-only intake
 
 Run `python behavior_intake.py --dry-run` with no private files. For a
