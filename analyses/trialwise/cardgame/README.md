@@ -524,4 +524,7 @@ All intervals and tests use participants. Grid shifts, run pairs and
 training directions are dependent diagnostics. The max_two column only
 compares the two component regions for one metric and comparison; it
 does not adjust for selecting this follow-up from earlier spatial tests.
-The figure uses only aggregates. Keep exports and renders outside Git.
+The figure shows native, 2 mm and 3 mm pooled scores plus paired changes
+at both widths. Open symbols denote 3 mm, not the separate detail-only
+fits. Reuse the existing aggregate estimates for figure-only updates;
+the participant analysis need not run again. Keep exports outside Git.

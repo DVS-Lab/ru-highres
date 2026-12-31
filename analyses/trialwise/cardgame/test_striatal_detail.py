@@ -96,3 +96,41 @@ def test_reject_incomplete_figure():
     )
     with pytest.raises(ValueError, match="complete paired"):
         select(rows)
+
+
+def test_figure_uses_paired_changes_at_both_widths():
+    rows = []
+    for region, factor in [("VS", 1), ("DS", -1), ("VS-DS", 2)]:
+        for metric, sign in [("P", 1), ("U", -1), ("T", 2)]:
+            for comparison, value in [
+                ("native", 0.04),
+                ("pool2", 0.03),
+                ("pool3", 0.01),
+                ("native-pool2", 0.01),
+                ("native-pool3", 0.03),
+                ("detail3", 0.07),
+            ]:
+                mean = factor * sign * value
+                rows.append(
+                    dict(
+                        region=region,
+                        direction="both",
+                        metric=metric,
+                        comparison=comparison,
+                        n=19,
+                        mean=mean,
+                        low=mean - 0.02,
+                        high=mean + 0.02,
+                        p=0.5,
+                    )
+                )
+    frame = pd.DataFrame(rows)
+    selected = select(frame)
+    assert len(selected) == 45
+    assert selected.at[("VS-DS", "T", "native-pool2"), "low"] == pytest.approx(0.02)
+    assert selected.at[("VS-DS", "T", "native-pool3"), "mean"] == pytest.approx(0.12)
+    frame["comparison"] = frame.comparison.replace(
+        {"native-pool2": "native-pool3", "native-pool3": "native-pool2"}
+    )
+    with pytest.raises(AssertionError):
+        select(frame)
