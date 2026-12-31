@@ -462,3 +462,38 @@ observer and outcome controls, keeping choices and maps fixed. Undefined
 standalone P correlations are omitted at whole-replay level, not by person.
 The exploratory gradient uses the opposite sign to the AH-PH table row.
 All outputs, including diagnostic figures and source digests, stay private.
+
+### Hippocampal gradient and spatial sensitivity
+
+Follow the same environment and privacy rules. Use the previous verified
+quiz output as `$NEW` and a fresh restricted directory `$OUT`. Supply only
+the postscan columns subject, ict_first (boolean) and quiz (fraction correct).
+The three commands are independent and use process pools internally.
+
+```
+python hippocampal_history.py "$W" "$NEW" "$OUT/history"
+python quiz_link.py "$NEW" "$QUIZ" "$OUT/behavior.tsv"
+python pooling_control.py "$W" "$OUT/pooling"
+```
+
+The gradient is the difference of run-specific mean-response correlations
+(PH minus AH), averaged across ICT runs. Remove S, U and P before adding
+subsets of K, E, first deck-letter occurrence and same-pair recency, in
+that bit order. Average each participant's marginal changes over all 24
+entry orders. Negative values mean attenuation. In boundary.tsv, zero
+denotes native, positive widths pool over the hippocampal union, and
+negative widths mean native minus pooled. Only this boundary test mixes
+voxels across regions.
+
+Compare leave-one-person-out quiz errors against task order alone; shuffle
+within order, not across people indiscriminately. Q_net is the focal
+predictor. The other specifications evaluate sensitivity, not a search
+for the best predictor. Positive gain means lower squared prediction error.
+
+For spatial transfer, match the previous 3 mm **within**-region scores,
+then reassign voxels to cells at random, preserving occupancies, alignment
+across runs and the decoder. Replicate zero is local, the next 16 each
+average eight randomized grids. The contrast T is probability minus
+updating transfer. Compare participant averages, not grids or draws.
+This measures sensitivity of fitted patterns, not a lower-resolution
+acquisition. All analyses are exploratory, with pointwise tests.
