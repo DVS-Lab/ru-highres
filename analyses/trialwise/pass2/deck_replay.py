@@ -19,9 +19,18 @@ from prepare import js
 from transfer import ICT
 
 
-def gain(counts):
+def gain(counts, weights=None, uncertainty=False):
     """Evaluate each pair once per letter. A non-match increments beta, a match alpha."""
     i, j = np.triu_indices(3, 1)
+    if weights is None:
+        weights = np.ones((3, counts.shape[-1]))
+    weights = np.asarray(weights, float)
+    check(
+        weights.shape == (3, counts.shape[-1])
+        and (weights >= 0).all()
+        and weights.sum() > 0,
+        "Invalid question weights",
+    )
     rest = counts.sum(-1, keepdims=True) - counts
     a, b, c, d = [v[..., k, :] for k in (i, j) for v in (counts, rest)]
     code = ((a * 100 + b) * 100 + c) * 100 + d
@@ -38,11 +47,22 @@ def gain(counts):
     k = np.exp(betaln(aa + cc, bb + dd) - betaln(aa, bb) - betaln(cc, dd))
 
     def delta(prob, alpha, beta):
+        if uncertainty:
+            from scipy.special import entr
+
+            def bits(q):
+                q = np.clip(q, 0, 1)
+                return (entr(q) + entr(1 - q)) / np.log(2)
+
+            v = bits(prob) - (
+                alpha * bits(prob + k / alpha) + beta * bits(prob - k / beta)
+            ) / (alpha + beta)
+            return (v[idx].reshape(code.shape) * weights).sum(-1)
         m = prob - 0.5
         v = (alpha * abs(m + k / alpha) + beta * abs(m - k / beta)) / (
             alpha + beta
         ) - abs(m)
-        return v[idx].reshape(code.shape).sum(-1)
+        return (v[idx].reshape(code.shape) * weights).sum(-1)
 
     first = delta(p, aa, bb)
     second = delta(1 - p, cc, dd)
@@ -54,7 +74,7 @@ def gain(counts):
         ],
         axis=-1,
     )
-    return values * 100 / 12
+    return values * (1 if uncertainty else 100) / weights.sum()
 
 
 def person(job):

@@ -403,3 +403,30 @@ Replays retain real choices, timing and misses. Compare schedule families
 on the first 36 trials of both runs, removing boundary transitions. Treat
 replays and artificial omissions as measurement checks, not interventions
 on choice. The exploratory contrasts are dependent and unadjusted.
+
+## Prospective information and ICT deck selection
+
+Use the same environment and behavioral roots as above. BRIDGE is the
+private learning comparison release with verified/ and inputs/choice.tsv.
+Use an absent output directory outside the repository.
+
+```
+python deck_value.py --earlier "$ORIGINAL" --highres "$HIGHRES" \
+  --bridge "$BRIDGE" --draws 2000 --workers 5 --output "$NEW"
+python deck_value_plot.py "$NEW/aggregate"
+```
+
+For every answered decision, compare the three decks before seeing the
+response or its outcome. Learn only from previously displayed letters.
+Score the expected gain in optimal quiz accuracy, the expected reduction
+in entropy of quiz answers, and the expected information about the deck
+probabilities themselves. Distinguish each from expected letter novelty,
+predictive entropy and the least exposed option. The one-step observer
+does not optimize long-term reward or assume that people know the schedules.
+
+Top-choice summaries use unique winners and include a separate fractional
+tie check. Test excess over held-person predictions and incremental log
+scores with participant deletion refits. Conditional letter-schedule
+replays retain choices and masks; fixed-design recovery separately tests
+estimation of known utility weights. Neither simulates an adaptive agent.
+Participant estimates, simulation output and all aggregate artifacts are private.
