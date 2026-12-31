@@ -285,3 +285,32 @@ condition within person. Their distribution describes split dependence,
 not a confidence interval. Quiz correctness has no recoverable item order.
 Additional feedback before and during testing limits claims about knowledge
 at scan end. These postscan measures do not identify causal mediation.
+
+## Held-person premium prediction
+
+Run `premium_prediction.py` with the trialwise environment and these arguments:
+
+```
+--postscan "$PREVIOUS" --folds "$W/folds.tsv" --reference "$TRANSFER_TABLE" \
+--behavior "$HIGHRES/__fromScanner/ExperimentFiles/BehavioralData" \
+--output "$NEW_PRIVATE_DIR"
+```
+
+The previous private release contains groups.json and estimates/private.tsv.
+Use the original participant folds and the aggregate pass-two transfer.tsv.
+This is an exploratory reversal of the postscan model: predict relative
+premium choice in a held-out person, with order in both OLS models.
+Gain is one minus the ratio of prediction sums of squared errors. Positive
+gain means smaller errors. Use the upper permutation tail for improvement
+regardless of slope sign, shuffling people within order. No price bids or
+individual item identities are inferred.
+
+The fixed AH updating model was motivated by the same participants. Compare
+it with feature selection repeated inside each training sample over the
+previous 13 outcomes and with the maximum-gain null over that same set.
+These sensitivity tests cannot supply independent confirmation. Transfer
+T denotes P minus U; specificity compares order-adjusted correlations using
+paired participant bootstrap within order. Conditional models add AH over
+one feature at a time. Timing checks are post hoc: distinguish first vs
+last 27 purchases per premium condition from absolute halves and linear
+change in trial position. Preserve the private prediction file outside Git.
