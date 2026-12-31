@@ -430,3 +430,35 @@ scores with participant deletion refits. Conditional letter-schedule
 replays retain choices and masks; fixed-design recovery separately tests
 estimation of known utility weights. Neither simulates an adaptive agent.
 Participant estimates, simulation output and all aggregate artifacts are private.
+
+## Realized ICT uncertainty and neural readouts
+
+Use the trialwise environment with this directory, cardvalue, pass2,
+trialwise, fieldmap_pilot and pupil on the import path. Set single-thread
+BLAS. Use the screened 19-person pass-two cache, the earlier directed
+surprise transfer TSV, and a fresh restricted output directory.
+
+```
+python quiz_roi.py --cache "$W" --reference "$REFERENCE" --output "$NEW" --workers 12
+python quiz_group.py "$NEW"
+python quiz_replay.py --cache "$W" --estimates "$NEW" --draws 2000 --workers 10
+python quiz_gradient.py --cache "$W" --estimates "$NEW"
+python quiz_plot.py "$NEW/aggregate"
+```
+
+Q is mean binary entropy over the twelve quiz comparisons before minus
+after a displayed ICT outcome. It is signed. E is the pre-draw expectation
+of Q; S is letter surprise, U the mean absolute change in comparison
+beliefs, P programmed probability and K the deck posterior KL. Verify all
+existing directed S/U/P folds. Use independent runs for centered-pattern
+prediction; keep mean ROI associations distinct. Core removes the other
+two of Q/S/U, net includes P, and history also removes K, E, novelty and
+recency. Test participant means and paired differences, not pooled folds.
+The maximum sign-flip statistic is per readout and term across anatomical
+ROIs; it does not account for searching across outcomes or models.
+
+The conditional replay resamples finite letter lists and rebuilds the
+observer and outcome controls, keeping choices and maps fixed. Undefined
+standalone P correlations are omitted at whole-replay level, not by person.
+The exploratory gradient uses the opposite sign to the AH-PH table row.
+All outputs, including diagnostic figures and source digests, stay private.
