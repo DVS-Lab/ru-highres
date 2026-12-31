@@ -340,3 +340,36 @@ Compare held-person squared error with the order-only model. Separately,
 train in one order and test on the other against the training mean. Distinguish
 the four-ROI maximum statistic for a single outcome from correction for the
 broader exploratory search. These checks reuse previously inspected data.
+
+## Learning and cross-study comparison
+
+Use the trialwise environment with cardvalue, cardgame, pass2 and pupil on
+the existing analysis import path. All inputs and outputs stay private.
+Keep the two cohorts independent. Supply the original complete behavioral
+archive (one folder per person), the screened high-resolution experiment,
+and the previous postscan and purchase dynamics releases. Use the same
+screened roster and frozen motion-expanded trial maps as the transfer analysis.
+In a new restricted inputs directory, place evidence.tsv and choice.tsv
+from the learning analysis and targets_folds.tsv from the context analysis.
+To generate the remaining inputs and run from this script directory:
+
+```
+python surprise_bridge.py --cache "$W" --output "$INPUTS/surprise.tsv"
+python choice_replay_link.py --cache "$W" --choice "$INPUTS/choice.tsv" --output "$INPUTS/replay.tsv"
+python purchase_learning.py --earlier "$ORIGINAL" --highres "$HIGHRES" \
+  --postscan "$POSTSCAN" --dynamics "$DYNAMICS" --inputs "$INPUTS" --output "$NEW"
+```
+
+Score only delivered feedback, using prior counts by deck, with one initial
+count per possible letter. Do not substitute a zero for withheld feedback or
+bridge a missed response. Preserve actual histories when matching transition
+counts. The primary comparison uses standardized trial predictors and
+participant-level contrasts. The earlier free choices are not priced offers.
+Use the full letter by deck-pair grid for symmetric updating and the earlier
+archived quiz bank as a sensitivity analysis, not as realized question order.
+
+Compare AH slopes, residual variation and order-stratified correlations
+separately. The bonus test follows purchases. The conditional schedule replay
+holds choices fixed and refits the same held-person models; it is not a
+randomized manipulation. Do not interpret an observer forecast as measured
+knowledge or count correlated neural targets as independent replications.
