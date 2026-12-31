@@ -497,3 +497,31 @@ average eight randomized grids. The contrast T is probability minus
 updating transfer. Compare participant averages, not grids or draws.
 This measures sensitivity of fitted patterns, not a lower-resolution
 acquisition. All analyses are exploratory, with pointwise tests.
+
+### Striatal components of spatial sensitivity
+
+Use the previous pooling pilot (directory with participants.tsv), the
+pass-two cache and the matched random-pooling output above. Run in a
+private location with single-thread BLAS; use fresh output directories.
+
+```
+python striatal_detail.py "$W" "$PILOT" "$OUT/pooling" "$OUT/detail" --workers 10
+python striatal_figure.py "$OUT/detail/estimates.tsv" "$OUT/figure"
+```
+
+The analysis verifies the existing transfer, spatial-detail and matched
+pooling tables before export. Native minus pooled compares two fitted
+models; detail fits the model again to within-cube deviations. Neither
+the predictions nor the resulting correlations are additive. For each
+metric the regions are VS, DS, their paired difference and -VS-DS.
+For U the last quantity compares oriented contributions (-VS versus DS)
+to the negative regional change. It is not an equivalence test. U_net
+removes programmed probability and U_strict also removes surprise.
+ACT and ICT denote training game. In both directions pair indices always
+give the ACT run first. Within-game prediction uses the other run.
+
+All intervals and tests use participants. Grid shifts, run pairs and
+training directions are dependent diagnostics. The max_two column only
+compares the two component regions for one metric and comparison; it
+does not adjust for selecting this follow-up from earlier spatial tests.
+The figure uses only aggregates. Keep exports and renders outside Git.
