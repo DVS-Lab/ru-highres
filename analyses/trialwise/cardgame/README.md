@@ -252,3 +252,36 @@ Tied predictions receive half credit. Pool pairs within person, then
 weight people equally. Rank the VS minus AH readout itself; this is not
 the difference of two regional concordance rates. Rotations diagnose
 timing sensitivity, not random assignment or independent replication.
+
+## Postscan behavior
+
+Use the trialwise environment and the same import paths as main_context.py.
+Run `python postscan.py --root "$HIGHRES" --roster "$W/groups.json" --folds
+"$CONTEXT/ordered_folds.tsv" --reference "$TABLES/main_order.tsv" --bank
+"$BANK" --output
+"$NEW_PRIVATE_DIR"`. Supply the high-resolution folder containing both
+`ExperimentFiles/Behavior` and `__fromScanner/ExperimentFiles`, not the
+earlier study or practice task. Use a fresh restricted output directory.
+Keep all data, including private.tsv and the aggregate tables, outside Git.
+
+Match the screened cohort, verify physical order, original summary scores
+and all eight directed folds, and average within person. The focal outcome
+D compares probability minus update transfer in VS versus anterior
+hippocampus. Test quiz accuracy and relative ACT minus ICT premium choice
+jointly over order alone using within-order permutations. Positive WTP
+means paying the higher price more often for ACT; it is not a bid.
+Report pointwise HC3 intervals, exact omitted-person prediction errors,
+and the change in the ICT-first minus ACT-first coefficient. Treat separate
+components, individual slopes, direction and late-run checks as exploratory.
+
+The quiz bank is a verified TSV of left_deck, right_deck and correct_deck.
+Its rows define candidate items, not the realized order. As a post hoc
+benchmark, sum majority-key counts within each ordered deck pair. This
+is the best fixed lookup ignoring the letter, not a universal null model.
+
+Split correlations use chronological quiz halves and the first vs last
+half of each price condition. Random splits balance difficulty or price
+condition within person. Their distribution describes split dependence,
+not a confidence interval. Quiz correctness has no recoverable item order.
+Additional feedback before and during testing limits claims about knowledge
+at scan end. These postscan measures do not identify causal mediation.
