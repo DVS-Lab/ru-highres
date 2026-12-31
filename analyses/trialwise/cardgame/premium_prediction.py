@@ -149,7 +149,7 @@ def selection(y, g, x, permuted):
     )
 
 
-def compare(x, y, g):
+def compare(x, y, g, pairs=(("AH", "PH"), ("AH", "VS"), ("AH", "DS"), ("VS", "DS"))):
     # Resample all regional outcomes together, preserving task order and pairing.
     idx = np.vstack([np.arange(len(g)), resample(g, 20000, True)])
 
@@ -161,9 +161,10 @@ def compare(x, y, g):
         return w / np.where(norm > 1e-10, norm, np.nan)
 
     target = norm(y)
-    assoc = {r: (norm(x[r + "_U"].to_numpy()) * target).sum(1) for r in REGIONS}
+    labels = {r for pair in pairs for r in pair}
+    assoc = {r: (norm(x[r + "_U"].to_numpy()) * target).sum(1) for r in labels}
     rows = []
-    for a, b in [("AH", "PH"), ("AH", "VS"), ("AH", "DS"), ("VS", "DS")]:
+    for a, b in pairs:
         delta = assoc[a] - assoc[b]
         lo, hi = np.nanquantile(delta[1:], [0.025, 0.975])
         rows.append(

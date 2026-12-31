@@ -314,3 +314,29 @@ paired participant bootstrap within order. Conditional models add AH over
 one feature at a time. Timing checks are post hoc: distinguish first vs
 last 27 purchases per premium condition from absolute halves and linear
 change in trial position. Preserve the private prediction file outside Git.
+
+## Purchase dynamics
+
+Run with the same environment, using the frozen premium prediction release:
+
+```
+python analyses/trialwise/cardgame/purchase_dynamics.py \
+  --previous "$PREMIUM" \
+  --behavior "$HIGHRES/__fromScanner/ExperimentFiles/BehavioralData" \
+  --output "$NEW_PRIVATE_DIR"
+```
+
+The previous release supplies final/private.tsv and final/aggregate/timing.tsv.
+Keep all outputs private. Use the mean of the two within-price-condition
+slopes of information choice over normalized trial position. Positive means
+movement toward information, not necessarily crossing 50%. Compare against
+raw choices, absolute halves, quarters and each premium separately. Report
+both strict switch events in the whole cohort and the exact conditional test
+among initial points majorities, fixing switch counts by task order.
+
+Use each ROI's frozen bidirectional updating transfer to predict change over
+order alone. Permute participants within order, retaining ROI dependence.
+Compare held-person squared error with the order-only model. Separately,
+train in one order and test on the other against the training mean. Distinguish
+the four-ROI maximum statistic for a single outcome from correction for the
+broader exploratory search. These checks reuse previously inspected data.
