@@ -373,3 +373,33 @@ separately. The bonus test follows purchases. The conditional schedule replay
 holds choices fixed and refits the same held-person models; it is not a
 randomized manipulation. Do not interpret an observer forecast as measured
 knowledge or count correlated neural targets as independent replications.
+
+## Surprise and adjacent choices
+
+Using the same trialwise environment and import path, supply the two
+behavioral roots and the directory with original.tsv and current.tsv
+from the verified learning comparison. Run in this script directory:
+
+```
+python surprise_persistence.py --earlier "$ORIGINAL" --highres "$HIGHRES" \
+  --verified "$VERIFIED" --draws 5000 --output "$NEW"
+python persistence_plot.py "$NEW/aggregate"
+```
+
+Keep the entire release outside version control. The workflow checks every
+previous raw and adjusted slope. An eligible choice follows a displayed
+outcome in the same physical run without an intervening lapse. In the older
+task, a stored but undisplayed letter is used only as a negative control.
+Position refers to the current deck's location on the next screen, not
+the participant's subsequent response. A stable transition in a shuffled
+layout is not equivalent to an always-fixed layout.
+
+Primary summaries give people equal weight. Secondary common-slope fits
+partial out individual nuisance coefficients and jackknife by participant.
+The decomposition of each slope retains its full denominator; the within
+refit instead uses the remaining predictor variance. Outcome weights are
+ratios of target to nominal deck probabilities and do not change history.
+Replays retain real choices, timing and misses. Compare schedule families
+on the first 36 trials of both runs, removing boundary transitions. Treat
+replays and artificial omissions as measurement checks, not interventions
+on choice. The exploratory contrasts are dependent and unadjusted.
