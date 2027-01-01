@@ -52,3 +52,42 @@ def test_out_of_bounds():
             shade(val)
         with pytest.raises(ValueError):
             axis(0, 10, -1, 1)(val)
+
+
+def test_feedback_products():
+    from panels import run_panel
+    from figures import ROI
+
+    def synthetic_row():
+        return dict(mean="0.01", low="-0.01", high="0.02", n="8")
+
+    rsa = [
+        dict(
+            sample="example",
+            model="programmed",
+            terms="12",
+            mask="four_runs",
+            region=r,
+            metric=key,
+            **synthetic_row(),
+        )
+        for r, key in product(ROI, ("pooled_D", "independent_D"))
+    ]
+    rows = [
+        dict(
+            group="example",
+            model="12",
+            metric="shrink_centered_" + condition,
+            roi=r,
+            **synthetic_row(),
+        )
+        for r, condition in product(ROI, ("ACT", "ICT", "shared"))
+    ]
+    c = run_panel(rsa, "example", "12", rows)
+    assert len(c.svg.findall("g")) == 3
+    assert "Points–letters" in list(c.svg.itertext())
+    with pytest.raises(ValueError, match="one match"):
+        run_panel(rsa, "example", "12", rows[:-1])
+    rows[-1]["n"] = "9"
+    with pytest.raises(ValueError, match="sample sizes"):
+        run_panel(rsa, "example", "12", rows)

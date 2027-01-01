@@ -248,7 +248,71 @@ def response_panel(feedback, glm, cohort, motion, subset):
     return c
 
 
-def run_panel(rows, cohort, motion):
+def feedback_products(c, products, cohort, motion):
+    panel(c, 258, 112, "C", "Mean feedback patterns across runs")
+    styles = [POINT, LETTER, PROB]
+    pairs = ["Points–points", "Letters–letters", "Points–letters"]
+    for pos, symbol, label in zip([268, 351, 434], styles, pairs, strict=True):
+        c.key(pos, 129, symbol, label)
+    main = axis(238, -96, -0.04, 0.09)
+    visual = axis(238, -96, -0.24, 0.54)
+    left, right = 285, 435
+    ref_l, ref_r = 446, 482
+    c.el("rect", x=ref_l, y=142, width=ref_r - ref_l, height=96, fill="#F2F3F5")
+
+    def marks(a, b, s, ticks, side):
+        x = a if side == -1 else b
+        c.line(x, 142, x, 238)
+        c.line(a, 238, b, 238)
+        c.el(
+            "line",
+            x1=a,
+            x2=b,
+            y1=s(0),
+            y2=s(0),
+            stroke="#737373",
+            stroke_width=0.65,
+            stroke_dasharray="3 2",
+        )
+        for v in ticks:
+            y = s(v)
+            c.line(x, y, x + side * 3, y)
+            c.text(
+                x + side * 5,
+                y + 3,
+                ("%g" % v).replace("-", "−"),
+                8.5,
+                "end" if side == -1 else "start",
+            )
+
+    marks(left, right, main, [-0.04, 0, 0.04, 0.08], -1)
+    marks(ref_l, ref_r, visual, [-0.2, 0, 0.2, 0.4], 1)
+
+    n = set()
+    for i, roi in enumerate(REGIONS):
+        x = (left + (i + 0.5) * (right - left) / 4) if i < 4 else (ref_l + ref_r) / 2
+        s = main if i < 4 else visual
+        c.text(x, 251, roi, 9)
+        for j, (setting, style) in enumerate(
+            zip(["ACT", "ICT", "shared"], styles, strict=True)
+        ):
+            row = one(
+                products,
+                group=cohort,
+                model=motion,
+                metric="shrink_centered_" + setting,
+                roi=ROI[i],
+            )
+            n.add(row["n"])
+            xx = x + (j - 1) * 9.4
+            y, yl, yh = map(s, bounds(row))
+            c.error(xx, y, yl, yh, style, True)
+    if len(n) != 1:
+        raise ValueError("Inconsistent sample sizes across regions")
+    c.text(385, 267, "Noise-normalized product per voxel", 9.4, bold=True)
+
+
+def run_panel(rows, cohort, motion, products=None):
     c = Canvas(272)
     panel(c, 3, 15, "A", "Which runs contribute to a within-game correlation?")
     for j, title in enumerate(["Pooled maps", "Independent maps"]):
@@ -297,11 +361,8 @@ def run_panel(rows, cohort, motion):
         )
 
     panel(c, 3, 112, "B", "Within-game advantage")
-    panel(c, 258, 112, "C", "Does consistency rise with level?")
     c.key(49, 129, LIGHT, "Pooled")
     c.key(134, 129, (INK, "square"), "Independent")
-    c.key(314, 129, POINT, "Points")
-    c.key(405, 129, LETTER, "Letters")
     scale = vertical(
         c,
         45,
@@ -311,16 +372,6 @@ def run_panel(rows, cohort, motion):
         (-0.04, 0.34),
         [0, 0.1, 0.2, 0.3],
         "Within − across games (Δr)",
-    )
-    trend = vertical(
-        c,
-        302,
-        142,
-        197,
-        96,
-        (-0.5, 0.5),
-        [-0.5, -0.25, 0, 0.25, 0.5],
-        "Correlation with level",
     )
     for i, roi in enumerate(ROI):
         x = 64 + 39.5 * i
@@ -340,6 +391,28 @@ def run_panel(rows, cohort, motion):
             c.line(xx, a, xx, b)
             for end in (a, b):
                 c.line(xx - 2.8, end, xx + 2.8, end)
+        c.text(x, 251, REGIONS[i], 9)
+    c.text(144, 267, "Different levels", 9.4, bold=True)
+    if products is not None:
+        feedback_products(c, products, cohort, motion)
+        return c
+    panel(c, 258, 112, "C", "Does consistency rise with level?")
+    c.key(314, 129, POINT, "Points")
+    c.key(405, 129, LETTER, "Letters")
+    trend = vertical(
+        c,
+        302,
+        142,
+        197,
+        96,
+        (-0.5, 0.5),
+        [-0.5, -0.25, 0, 0.25, 0.5],
+        "Correlation with level",
+    )
+    for i, roi in enumerate(ROI):
+        x = 64 + 39.5 * i
+        for j in range(2):
+            xx = x - 6 + 12 * j
             yy, aa, bb = map(
                 trend,
                 bounds(
@@ -347,9 +420,7 @@ def run_panel(rows, cohort, motion):
                 ),
             )
             c.error(xx + 257, yy, aa, bb, [POINT, LETTER][j], True)
-        for shift in (0, 257):
-            c.text(x + shift, 251, REGIONS[i], 9)
-    c.text(144, 267, "Different levels", 9.4, bold=True)
+        c.text(x + 257, 251, REGIONS[i], 9)
     c.text(400, 267, "Same level across runs", 9.4, bold=True)
     return c
 

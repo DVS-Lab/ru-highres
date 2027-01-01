@@ -24,6 +24,11 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     for name in ["group", "motion", "subset", "behavior"]:
         parser.add_argument("--" + name, required=True)
+    parser.add_argument(
+        "--feedback-products",
+        action="store_true",
+        help="Show mean-centered feedback products in the run figure instead of trends",
+    )
     args = parser.parse_args()
     for name, value in vars(args).items():
         if isinstance(value, Path) and value.resolve().is_relative_to(
@@ -56,7 +61,12 @@ def main():
             args.motion,
             args.subset,
         ),
-        "03": run_panel(read(args.core, "rsa"), args.group, args.motion),
+        "03": run_panel(
+            read(args.core, "rsa"),
+            args.group,
+            args.motion,
+            read(args.core, "reward") if args.feedback_products else None,
+        ),
         "04": alignment_panel(
             read(args.forecast, "transfer"),
             read(args.context, "letters"),
