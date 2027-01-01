@@ -69,3 +69,8 @@ The export is editable SVG plus 600 ppi lossless RGB TIFF at 180 mm.
 The separately rasterized embedding files are for document assembly.
 Keep all production inputs, derived figures and document contents outside
 this checkout.
+
+Pass --feedback-products to render_panels.py to replace the ordered trend
+panel with cross-run products of spatially centered mean feedback estimates
+from the same verified release. The visual region uses a separate scale.
+The default retains the earlier trend plot for reproducibility.
